@@ -164,14 +164,21 @@ Nothing that blocks the acceptance criteria. The optional work left is:
 These are the decisions that were not obvious from the brief.
 
 **The world is 4000 units square and the design resolution is
-1280x720.** The camera zoom defaults to 1.9, so about 674x379 world
-units are visible. A car is 68x88 units, which puts it at roughly a
-fifth of the screen height - large enough to read, small enough to see
-the corner ahead.
+1280x720.** The camera looks down from a height, so the zoom defaults to
+0.5 and about 2560x1440 world units are visible - two thirds of the
+circuit, the view from a helicopter. The cars are drawn much larger
+than they would be in a close-up view to match: a car is 184x236 units,
+which is about a fifth of the screen height. The player can read the
+corners ahead and see where the other cars are.
 
 **The camera's scroll position is the centre of the view.** Phaser 3.60
 changed this; the code was written against the older convention first
 and the camera had to be corrected.
+
+**The zoom is configurable between 0.32 and 1.1.** The lower end shows
+the whole circuit at once, the upper end is a close-up of the car. The
+default is the helicopter view, because that is the view that makes the
+race readable.
 
 **A car's heading is measured on the screen.** An angle of zero points
 up the screen, so the car's forward vector is `(-sin, -cos)` and the

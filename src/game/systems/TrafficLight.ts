@@ -37,6 +37,9 @@ export class TrafficLight {
       COUNTDOWN.goBanner;
 
     this.container = scene.add.container(x, y).setDepth(900);
+    // The light is drawn in world units, and the camera looks down from
+    // a height, so it is scaled up to match the cars.
+    this.container.setScale(2.6);
 
     // The housing.
     const body = scene.add

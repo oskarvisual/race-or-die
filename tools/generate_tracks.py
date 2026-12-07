@@ -617,9 +617,9 @@ def build_track(n: int) -> None:
             "sourceSize": meta["sourceSize"],
         },
         "camera": {
-            "zoom": 1.9,
-            "minZoom": 1.2,
-            "maxZoom": 3.0,
+            "zoom": 0.5,
+            "minZoom": 0.32,
+            "maxZoom": 1.1,
             "bounds": {"minX": 0.015, "maxX": 0.985, "minY": 0.015, "maxY": 0.985},
         },
         "startLine": {

@@ -157,8 +157,8 @@ export class SettingsScene extends Phaser.Scene {
     const { settings } = store();
     const current = settings[key];
     if (typeof current !== 'number') return;
-    const min = key === 'cameraZoom' ? 1.2 : 0;
-    const max = key === 'cameraZoom' ? 3.0 : 1;
+    const min = key === 'cameraZoom' ? 0.32 : 0;
+    const max = key === 'cameraZoom' ? 1.1 : 1;
     const next = Phaser.Math.Clamp(Number((current + delta).toFixed(2)), min, max);
     updateSettings({ [key]: next });
     AudioSystem.get(this).applyVolumes();

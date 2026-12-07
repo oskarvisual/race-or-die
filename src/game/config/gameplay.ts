@@ -32,9 +32,15 @@ export const PHYSICS = {
  * car feels weighty but remains controllable.
  */
 export const VEHICLE = {
-  /** Collision body half-extents, in world units. */
-  halfWidth: 34,
-  halfLength: 56,
+  /**
+   * Collision body half-extents, in world units.
+   *
+   * The camera looks down from a height, so the car is drawn much larger
+   * than it would be in a close-up view: it has to stay readable from
+   * the helicopter shot.
+   */
+  halfWidth: 92,
+  halfLength: 148,
 
   /** Top speed on asphalt, world units per second. */
   maxSpeed: 430,
@@ -99,14 +105,33 @@ export const SURFACE_SAMPLE = {
   radius: 12,
 } as const;
 
-/** Camera behaviour. */
+/**
+ * Camera behaviour.
+ *
+ * The view is from a helicopter: high enough to see a good part of the
+ * circuit at once, so that the player can read the corners ahead and
+ * where the other cars are. The zoom is well below one, which means the
+ * camera shows a large slice of the world.
+ */
 export const CAMERA = {
-  /** Default zoom (1 = the reference view). */
-  defaultZoom: 1.9,
+  /**
+   * The default zoom. Below one, because the camera is looking down
+   * from a height: at 0.5 the visible area is about 2560x1440 world
+   * units, which is two thirds of the circuit.
+   */
+  defaultZoom: 0.5,
+  /** The lowest the player may zoom out. */
+  minZoom: 0.32,
+  /** The highest the player may zoom in. */
+  maxZoom: 1.1,
   /** How quickly the camera catches up to the player, per second. */
-  followLerp: 6.5,
-  /** Offset of the player from the screen centre, in normalised screen units. */
-  lookAhead: 0.16,
+  followLerp: 5.5,
+  /**
+   * How far the camera looks ahead of the player, as a fraction of the
+   * visible width. The helicopter view is high enough that the player can
+   * see the corner, so this is small.
+   */
+  lookAhead: 0.07,
   /** Camera shake decay, per second. */
   shakeDecay: 3.4,
   /** Maximum camera shake offset, in world units. */

@@ -48,6 +48,9 @@ export function createTowTruck(
   options: TowTruckOptions,
 ): TowTruck {
   const container = scene.add.container(options.x, options.y).setDepth(15);
+  // The truck is drawn in world units and has to match the scale of the
+  // cars in the helicopter view.
+  container.setScale(2.2);
   container.setRotation(options.angle);
 
   // The cab, at the front of the truck.

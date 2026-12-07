@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   masterVolume: 0.9,
   musicVolume: 0.7,
   sfxVolume: 0.9,
-  cameraZoom: 1.9,
+  cameraZoom: 0.5,
   screenShake: true,
   graphicsEffects: true,
 };

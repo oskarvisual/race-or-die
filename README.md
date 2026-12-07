@@ -28,6 +28,10 @@ download to play it.
 
 ## Controls
 
+The view is from a helicopter: high enough to see a good part of the
+circuit at once, so that the corners ahead and the other cars are
+readable. The zoom can be changed in the settings.
+
 The game works with a keyboard, with a gamepad, and with the on-screen
 controls on a touch device. Whichever device you use last is the one the
 on-screen hints describe, so a player with a gamepad plugged in is never

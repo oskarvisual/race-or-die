@@ -318,8 +318,8 @@ export class RaceScene extends Phaser.Scene {
     // The traffic light, above the start line in world space.
     // The light stands on the inside of the start/finish line, clear of
     // the racing surface.
-    const lightX = start.x * world.width;
-    const lightY = start.y * world.height - 210;
+    const lightX = start.x * world.width - 300;
+    const lightY = start.y * world.height - 300;
     this.light = new TrafficLight(this, lightX, lightY);
 
     // The tow truck, for the Tow Rush mode.
@@ -441,14 +441,14 @@ export class RaceScene extends Phaser.Scene {
       const shadow = this.add
         .image(x, y + 4, `shadow-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(78, 100)
+        .setDisplaySize(204, 262)
         .setAlpha(0.42)
         .setDepth(10);
 
       const sprite = this.add
         .image(x, y, `car-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(68, 88)
+        .setDisplaySize(184, 236)
         .setDepth(20);
 
       const body = this.matter.add.rectangle(

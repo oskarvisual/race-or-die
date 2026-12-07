@@ -59,7 +59,7 @@ export interface MinimapGeometry {
 }
 
 /** The size of the minimap in screen pixels. */
-const MINIMAP_SIZE = 168;
+const MINIMAP_SIZE = 210;
 
 /**
  * The control hints shown at the bottom of the screen.
@@ -98,6 +98,7 @@ export class RaceHud {
   private pauseButton!: Phaser.GameObjects.Container;
   private modeLabel!: Phaser.GameObjects.Text;
   private controlHint!: Phaser.GameObjects.Text;
+  private controlHintPanel!: Phaser.GameObjects.Rectangle;
   private countdownLabel!: Phaser.GameObjects.Text;
   private countdownValue!: Phaser.GameObjects.Text;
 
@@ -115,18 +116,18 @@ export class RaceHud {
     const ui = this.scene.add.container(0, 0).setDepth(1000).setScrollFactor(0);
 
     // ---- position, top left -------------------------------------------
-    const posX = 92;
-    const posY = 74;
+    const posX = 96;
+    const posY = 78;
     const posPanel = this.scene.add
-      .rectangle(52, 44, 168, 88, PALETTE.ink, 0.55)
+      .rectangle(40, 36, 200, 112, PALETTE.ink, 0.92)
       .setOrigin(0, 0)
-      .setStrokeStyle(3, PALETTE.panelEdge, 0.85);
+      .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     ui.add(posPanel);
 
     this.positionText = this.scene.add
-      .text(posX, posY - 8, '1st', {
+      .text(posX, posY - 6, '1st', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXL}px`,
+        fontSize: `${UI.fontXL * 1.25}px`,
         color: '#f2c314',
         stroke: '#101218',
         strokeThickness: 6,
@@ -135,26 +136,26 @@ export class RaceHud {
     ui.add(this.positionText);
 
     this.positionSub = this.scene.add
-      .text(posX, posY + 40, '/ 8', {
+      .text(posX, posY + 48, '/ 8', {
         fontFamily: FONT,
-        fontSize: `${UI.fontS}px`,
+        fontSize: `${UI.fontS * 1.15}px`,
         color: '#f4f4f0',
       })
       .setOrigin(0.5);
     ui.add(this.positionSub);
 
     // ---- lap counter, top right -----------------------------------------
-    const lapX = width - 92;
+    const lapX = width - 80;
     const lapPanel = this.scene.add
-      .rectangle(width - 24, 44, 168, 88, PALETTE.ink, 0.55)
+      .rectangle(width - 20, 36, 200, 112, PALETTE.ink, 0.92)
       .setOrigin(1, 0)
-      .setStrokeStyle(3, PALETTE.panelEdge, 0.85);
+      .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     ui.add(lapPanel);
 
     this.lapText = this.scene.add
-      .text(lapX, posY - 8, 'LAP 1/3', {
+      .text(lapX, posY - 6, 'LAP 1/3', {
         fontFamily: FONT,
-        fontSize: `${UI.fontL}px`,
+        fontSize: `${UI.fontL * 1.2}px`,
         color: '#f4f4f0',
         stroke: '#101218',
         strokeThickness: 5,
@@ -163,29 +164,34 @@ export class RaceHud {
     ui.add(this.lapText);
 
     this.lapSub = this.scene.add
-      .text(lapX, posY + 40, '2 LAPS LEFT', {
+      .text(lapX, posY + 48, '2 LAPS LEFT', {
         fontFamily: FONT,
-        fontSize: `${UI.fontS}px`,
+        fontSize: `${UI.fontS * 1.15}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
     ui.add(this.lapSub);
 
     // ---- timers, under the lap counter -----------------------------------
+    const timerPanel = this.scene.add
+      .rectangle(width - 20, 152, 200, 56, PALETTE.ink, 0.92)
+      .setOrigin(1, 0)
+      .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     this.timerText = this.scene.add
-      .text(width - 30, 152, 'TIME 0:00.000', {
+      .text(width - 30, 168, 'TIME 0:00.000', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS}px`,
+        fontSize: `${UI.fontXS * 1.15}px`,
         color: '#c9cedd',
       })
       .setOrigin(1, 0);
     this.bestLapText = this.scene.add
-      .text(width - 30, 174, 'BEST --:--.---', {
+      .text(width - 30, 190, 'BEST --:--.---', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS}px`,
+        fontSize: `${UI.fontXS * 1.15}px`,
         color: '#9aa1b2',
       })
       .setOrigin(1, 0);
+    ui.add(timerPanel);
     ui.add(this.timerText);
     ui.add(this.bestLapText);
 
@@ -194,7 +200,7 @@ export class RaceHud {
     const mapX = 24 + mapSize / 2;
     const mapY = height - 24 - mapSize / 2;
     this.minimapFrame = this.scene.add
-      .rectangle(mapX, mapY, mapSize + 12, mapSize + 12, PALETTE.ink, 0.55)
+      .rectangle(mapX, mapY, mapSize + 12, mapSize + 12, PALETTE.ink, 0.92)
       .setOrigin(0.5)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.9);
     ui.add(this.minimapFrame);
@@ -203,9 +209,9 @@ export class RaceHud {
     ui.add(this.minimap);
 
     this.minimapLabel = this.scene.add
-      .text(mapX, mapY - mapSize / 2 - 16, 'MAP', {
+      .text(mapX, mapY - mapSize / 2 - 18, 'MAP', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS}px`,
+        fontSize: `${UI.fontXS * 1.15}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
@@ -213,14 +219,18 @@ export class RaceHud {
 
     // ---- speedometer, bottom right -----------------------------------------
     const spX = width - 96;
-    const spY = height - 92;
+    const spY = height - 88;
+    const speedPanel = this.scene.add
+      .circle(spX, spY, 82, PALETTE.ink, 0.88)
+      .setStrokeStyle(3, PALETTE.panelEdge, 0.9);
+    ui.add(speedPanel);
     this.speedArc = this.scene.add.graphics().setDepth(1001).setScrollFactor(0);
     ui.add(this.speedArc);
 
     this.speedText = this.scene.add
-      .text(spX, spY - 6, '0', {
+      .text(spX, spY - 4, '0', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXL}px`,
+        fontSize: `${UI.fontXL * 1.15}px`,
         color: '#f4f4f0',
         stroke: '#101218',
         strokeThickness: 6,
@@ -229,9 +239,9 @@ export class RaceHud {
     ui.add(this.speedText);
 
     this.speedUnit = this.scene.add
-      .text(spX, spY + 34, 'KM/H', {
+      .text(spX, spY + 44, 'KM/H', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS}px`,
+        fontSize: `${UI.fontXS * 1.15}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
@@ -306,6 +316,10 @@ export class RaceHud {
     // ---- control hints ----------------------------------------------------------
     // The hints follow the device the player is using, so a player with a
     // gamepad is never told to press the space bar.
+    this.controlHintPanel = this.scene.add
+      .rectangle(width / 2, height - 20, 560, 26, PALETTE.ink, 0.85)
+      .setOrigin(0.5);
+    ui.add(this.controlHintPanel);
     this.controlHint = this.scene.add
       .text(width / 2, height - 20, '', {
         fontFamily: FONT,
@@ -319,7 +333,7 @@ export class RaceHud {
     // ---- pause button ----------------------------------------------------------
     this.pauseButton = this.scene.add.container(width - 44, 44);
     const pauseBg = this.scene.add
-      .circle(0, 0, 20, PALETTE.ink, 0.7)
+      .circle(0, 0, 20, PALETTE.ink, 0.85)
       .setStrokeStyle(3, PALETTE.panelEdge);
     const bar1 = this.scene.add.rectangle(-5, 0, 5, 16, PALETTE.white);
     const bar2 = this.scene.add.rectangle(5, 0, 5, 16, PALETTE.white);
@@ -432,7 +446,7 @@ export class RaceHud {
     const { width, height } = this.scale;
     const cx = width - 96;
     const cy = height - 92;
-    const radius = 52;
+    const radius = 66;
     const start = Math.PI * 0.78;
     const end = Math.PI * 2.22;
     // The track of the dial.
@@ -467,7 +481,7 @@ export class RaceHud {
 
     // The track outline.
     if (geo.line.length > 1) {
-      g.lineStyle(7, PALETTE.ink, 0.85);
+      g.lineStyle(7, PALETTE.ink, 0.92);
       g.beginPath();
       geo.line.forEach((p, i) => {
         const m = toMap(p.x, p.y);
