@@ -212,6 +212,7 @@ export class ResultsScene extends Phaser.Scene {
       fontSize: UI.fontM,
       onClick: () => {
         AudioSystem.get(this).play('menu-click');
+        this.scene.stop('results');
         this.scene.start('setup');
       },
     });
@@ -225,6 +226,7 @@ export class ResultsScene extends Phaser.Scene {
       fontSize: UI.fontM,
       onClick: () => {
         AudioSystem.get(this).play('menu-click');
+        this.scene.stop('results');
         this.scene.start('menu');
       },
     });
@@ -235,6 +237,7 @@ export class ResultsScene extends Phaser.Scene {
   private raceAgain(): void {
     AudioSystem.get(this).play('menu-click');
     const setup = store().setup;
+    this.scene.stop('results');
     this.scene.start('race', {
       mode: setup.mode,
       trackId: setup.trackId,

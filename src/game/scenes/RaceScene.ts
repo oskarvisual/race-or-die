@@ -138,6 +138,10 @@ export class RaceScene extends Phaser.Scene {
 
   init(data: RaceSceneData): void {
     this.raceData = data;
+    // The scene is reused, so anything the previous race left behind has
+    // to be cleared before the new one is built.
+    this.towTruck = null;
+    this.finished = false;
     this.racing = false;
     this.paused = false;
     this.finished = false;
@@ -226,6 +230,11 @@ export class RaceScene extends Phaser.Scene {
         }
       },
     );
+
+    // Any screen that was still running - the results screen, most of
+    // all - is stopped, so that a new race starts clean.
+    this.scene.stop('results');
+    this.scene.stop('pause');
 
     this.cameras.main.fadeIn(320, 8, 9, 13);
     this.startCountdown();
@@ -591,6 +600,18 @@ export class RaceScene extends Phaser.Scene {
     }
     const dt = Math.min(delta / 1000, 0.1);
 
+    // The results screen comes up a moment after the race ends. This is
+    // run before the race is stopped, so that the transition happens
+    // even though the race itself is over.
+    if (this.resultsDelay > 0) {
+      this.resultsDelay -= dt;
+      if (this.resultsDelay <= 0) {
+        this.resultsDelay = 0;
+        this.showResults(this.mode.isWinner(this.playerCar.state));
+      }
+      return;
+    }
+
     if (this.paused || this.finished) {
       return;
     }
@@ -630,6 +651,7 @@ export class RaceScene extends Phaser.Scene {
     this.effects.update(dt);
     this.dynamicObjects.update(dt);
     this.checkTowPlatform();
+
 
     // --- input that is not part of the simulation --------------------------
     this.keyboard.update(dt);
@@ -1088,12 +1110,22 @@ export class RaceScene extends Phaser.Scene {
       const { width, height } = this.scale;
       this.effects.emitConfetti(width / 2, height / 3);
     }
-    this.time.delayedCall(900, () => {
-      this.scene.start('results', {
-        mode: this.raceData.mode,
-        results: this.buildResults(),
-        playerWon,
-      });
+    // The results screen comes up after a moment, so that the last thing
+    // the player sees is the finish. The wait is run by the scene's own
+    // clock rather than by a timer event, so that it cannot be lost if
+    // the scene is paused in between.
+    this.resultsDelay = 0.9;
+  }
+
+  /** The delay before the results screen appears, in seconds. */
+  private resultsDelay = 0;
+
+  /** Show the results screen. */
+  private showResults(playerWon: boolean): void {
+    this.scene.start('results', {
+      mode: this.raceData.mode,
+      results: this.buildResults(),
+      playerWon,
     });
   }
 
@@ -1317,17 +1349,25 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
-  shutdown(): void {
-    // The truck's sensor is a physics body, so it has to be removed
-    // from the world by hand.
-    if (this.towTruck) {
+  /** Remove the tow truck and its sensor from the world. */
+  private clearTowTruck(): void {
+    if (!this.towTruck) {
+      return;
+    }
+    // The truck's sensor is a physics body, so it has to be removed from
+    // the world by hand.
+    if (this.matter?.world?.localWorld) {
       Matter.Composite.remove(
         this.matter.world.localWorld as unknown as Matter.Composite,
         this.towTruck.sensor,
       );
-      this.towTruck.container.destroy();
-      this.towTruck = null;
     }
+    this.towTruck.container.destroy();
+    this.towTruck = null;
+  }
+
+  shutdown(): void {
+    this.clearTowTruck();
     this.touchControls?.destroy();
     this.dynamicObjects?.destroy();
     this.keyboard?.destroy();
