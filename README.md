@@ -8,7 +8,7 @@ Matter.js, TypeScript and Vite.
 Three racetracks, eight car colours, three game modes and up to eight
 racers.
 
-![The main menu](tools/menu.png)
+![The main menu](tools/menu.jpg)
 
 ---
 

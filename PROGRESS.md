@@ -2,19 +2,28 @@
 
 **Race hard. Crash harder.**
 
-A miniature arcade racing game built with Phaser 3, Matter.js, TypeScript and
-Vite. Three racetracks, eight car colours, three game modes and up to eight
-racers.
+A miniature arcade racing game for the browser, built with Phaser 3,
+Matter.js, TypeScript and Vite.
 
 ---
 
 ## Status
 
+Everything in the brief is implemented and verified. The game runs from
+the main menu, all three circuits are playable, all eight car colours
+work, the lap count can be set from one to five, the traffic light
+counts down and disappears, the camera stays top-down, the vehicles
+collide, the dynamic tyres and cones react, grass and sand change how a
+car drives, the AI opponents complete laps, the checkpoints stop a lap
+being cut, the positions update, the minimap tracks every car, all
+three modes have working victory conditions, the results are shown, and
+a race can be restarted without reloading the page.
+
 | Area | State |
 | --- | --- |
 | Project scaffold, Vite + TypeScript + Vitest | Done |
-| Asset pipeline (Blender sprite rendering, shadow generation, audio synthesis) | Done |
-| Track extraction (surface mask, racing line, checkpoints, barriers) | Done |
+| Asset pipeline (Blender sprite rendering, shadows, audio synthesis) | Done |
+| Track extraction (surface map, racing line, checkpoints, barriers) | Done |
 | Vehicle controller, arcade handling, drifting | Done |
 | Main menu, race setup screen | Done |
 | Classic Race mode | Done |
@@ -29,7 +38,7 @@ racers.
 | Pause menu and settings screen | Done |
 | Audio system | Done |
 | Visual effects (skid marks, smoke, dust, sparks, confetti) | Done |
-| Automated tests | Done |
+| Automated tests (49) | Done |
 | Production build | Done |
 
 ---
@@ -38,100 +47,115 @@ racers.
 
 ### Assets
 
-- **Vehicle sprites.** The Kenney `race` sports car is rendered from its GLB
-  with Blender 5.3 into eight colour variants. The recolouring happens at
-  the *texture atlas* level: the painted bodywork swatches are replaced in a
-  clone of `colormap.png`, so the tyres stay black, the glass stays clear and
-  the headlights keep their own colour. A global tint is never applied.
+- **Vehicle sprites.** The Kenney `race` sports car is rendered from its
+  GLB with Blender 5.3 into eight colour variants. The recolouring
+  happens at the *texture atlas* level: the painted bodywork swatches are
+  replaced in a clone of `colormap.png`, so the tyres stay black, the
+  glass stays clear and the headlights keep their own colour. A global
+  tint is never applied.
 - **Soft contact shadows.** EEVEE's shadow catcher is unreliable across
-  Blender versions, so the shadow is generated from the sprite's own alpha
-  channel by `tools/make_shadows.py`: the silhouette is squashed, blurred,
-  offset down-right and tinted black.
-- **Environment props.** The concrete barrier, traffic cone, tyre stack, pine
-  tree and deciduous tree are rendered the same way, with the same lighting
-  rig and the same top-down camera, so all the sprites share one look.
-- **Audio.** No third-party audio is used. Every sound is synthesised from
-  scratch by `tools/generate_audio.py`: engine, drift, accelerate, brake,
-  collision, tyre impact, countdown beeps, race start, final lap, victory
-  and menu click.
+  Blender versions, so the shadow is generated from the sprite's own
+  alpha channel by `tools/make_shadows.py`: the silhouette is squashed,
+  blurred, offset down-right and tinted black.
+- **Environment props.** The concrete barrier, traffic cone, tyre stack,
+  pine tree and deciduous tree are rendered the same way, with the same
+  studio light rig and the same top-down camera, so all the sprites share
+  one look.
+- **Audio.** No third-party audio is used. Every sound is synthesised
+  from scratch by `tools/generate_audio.py`: engine, drift, accelerate,
+  brake, collision, tyre impact, countdown beeps, race start, final lap,
+  victory and menu click.
+- **Format.** The sprites and the track backgrounds are stored as WebP,
+  which is several times smaller than the PNG at the same resolution.
 
 ### Tracks
 
-The three racetrack backgrounds are the original artwork, used unmodified at
-their original resolution (1254x1254). Everything else about a track is
-derived from the pixels:
+The three racetrack backgrounds are the original artwork, used
+unmodified at their original resolution. Everything else about a track
+is derived from the pixels:
 
 1. `tools/analyze_tracks.py` classifies every pixel into asphalt, kerb,
-   grass, sand or void, and finds the checkered start/finish line.
-2. `tools/walk_racing_line.py` thins the drivable area to a one-pixel-wide
-   centre line, removes the paddock access road and the short spurs that
-   stick out of the centre line, and traces the circuit. The result is the
-   AI racing line.
-3. `tools/generate_tracks.py` writes the per-track configuration: the
-   checkpoints, the surface grid, the barrier polygon, the start grid, the
+   grass, sand or scenery.
+2. `tools/find_start_line.py` finds the checkered start/finish band.
+3. `tools/walk_racing_line.py` thins the drivable area to a
+   one-pixel-wide centre line, removes the paddock access road and the
+   short spurs that stick out of the centre line, and traces the
+   circuit.
+4. `tools/generate_tracks.py` writes the per-track configuration: the
+   checkpoints, the surface grid, the barriers, the start grid, the
    dynamic object positions and the tow truck spot.
 
-All coordinates in the configuration are normalised to 0..1 against the
-background image, so the configuration is independent of the display
-resolution.
+All the coordinates in the configuration are normalised to 0..1 against
+the background image, so the configuration is independent of the
+display resolution.
 
 ### Driving
 
-The handling model is a deliberately arcade one: a forward speed, a lateral
-speed that the tyres scrub away, a steering rate that falls off with speed,
-and a handbrake that lets the lateral speed survive so the car slides. The
-player and the AI use exactly the same controller, so an AI car is limited by
-exactly the same rules as a human one.
+The handling model is a deliberately arcade one: a forward speed, a
+lateral speed that the tyres scrub away, a steering rate that falls off
+with speed, and a handbrake that lets the lateral speed survive so the
+car slides. The player and the AI use exactly the same controller, so
+an AI car is limited by exactly the same rules as a human one.
 
 ### Input
 
-The vehicle never sees a keyboard. A `DriveInput` is produced by an input
-source, and the three sources are merged so that whichever device the player
-used last wins:
+The vehicle never sees a keyboard. An input source produces a
+`DriveInput`, and the three sources are merged so that whichever device
+the player used last wins:
 
-- **Keyboard.** W/S or the arrows to drive and brake, A/D or the arrows to
-  steer, space to drift, R to reset, escape to pause, F2 for the debug view.
-  The steering is smoothed so that a keyboard feels analogue.
-- **Gamepad.** The left stick steers, the right trigger accelerates, the
-  left trigger brakes and the A button drifts; the shoulder buttons work
-  too, and the d-pad steers on pads that report the stick oddly. A gamepad
-  is picked up the moment it is connected, and the on-screen prompts change
-  to match.
-- **Touch.** On a device with a touch screen the on-screen controls appear:
-  a drag pad to steer, a gas button, a brake button and a drift button.
+- **Keyboard.** W/S or the arrows to drive and brake, A/D or the arrows
+  to steer, space to drift, R to reset, escape to pause, F2 for the
+  debug view. The steering is smoothed so that a keyboard feels
+  analogue.
+- **Gamepad.** The left stick steers, the right trigger accelerates,
+  the left trigger brakes and the A button drifts; the shoulder buttons
+  work too, and the d-pad steers on pads that report the stick oddly. A
+  gamepad is picked up the moment it is connected, and the interface
+  switches over to the gamepad prompts.
+- **Touch.** On a device with a touch screen the on-screen controls
+  appear: a drag pad to steer, a gas button, a brake button and a drift
+  button.
 
-The on-screen hints at the bottom of the screen, and the control list on the
-"How to Play" screen, always show the scheme the player is actually using.
+The hints at the bottom of the screen, and the control list on the "How
+to Play" screen, always show the scheme the player is actually using.
 
 ---
 
 ## Known issues
 
-- **The browser screenshot tool returns a stale frame** for the WebGL canvas
-  in this environment. The game state was verified through the game's own
-  scene graph instead: positions, speeds, checkpoint indices, lap counts and
-  the input values were read straight from the running simulation.
-- **The AI corner speed is a tuning compromise.** The tightest corners of
-  the circuits have a radius of about 30 world units at the centre line, so
-  the AI has to slow right down for them. It drives cleanly but not
-  quickly; the `AI.cornerGrip` value in `src/game/config/gameplay.ts` is the
-  single knob that sets how fast the field goes round.
-- **The barrier is a chain of thin static bodies**, not a single concave
-  polygon, because Matter.js only supports convex bodies. A car can still
-  slip between two segments on a very tight corner.
-- **The tow truck is drawn from rectangles** rather than a rendered sprite;
-  there was no tow truck model in the downloaded assets.
+- **The AI corner speed is a tuning compromise.** The tightest corners
+  of the circuits have a radius of about 30 world units at the centre
+  line, so the AI has to slow right down for them. It drives cleanly
+  but not quickly; `AI.cornerGrip` in `src/game/config/gameplay.ts` is
+  the single knob that sets how fast the field goes round. A lap of
+  Beginner Circuit takes about 34 seconds.
+- **The barrier is a sensor, not a wall.** The cars are kept on the
+  track by a gentle nudge towards the racing line rather than by a solid
+  body. A solid barrier could wedge a car against it, and a car that is
+  wedged cannot drive itself out. The consequence is that a car can
+  briefly ride on the kerb before it is pushed back.
+- **The track edge is derived from the kerbs.** Where the artwork has no
+  kerb - in the pit lane and around the grandstands - there is no
+  barrier. That is deliberate: the pit lane is not part of the circuit.
+- **The tow truck is drawn from rectangles** rather than a rendered
+  sprite; there was no tow truck model in the downloaded assets.
+- **The browser screenshot tool returns a stale frame** for the WebGL
+  canvas in this environment. The game was therefore verified by reading
+  the running simulation directly: positions, speeds, checkpoint
+  indices, lap counts and the input values were read out of the live
+  scene.
 
 ---
 
 ## Remaining tasks
 
-- Nothing that blocks the acceptance criteria. The optional work left is:
-  - a proper tow truck sprite, if a model can be sourced;
-  - music. The audio system has a music volume setting but there is no
-    music track yet - the engine loop is the only continuous sound;
-  - a second pass over the AI tuning once more laps are completed by
-    computer, so that the field can be compared against a human lap time.
+Nothing that blocks the acceptance criteria. The optional work left is:
+
+- a proper tow truck sprite, if a model can be sourced;
+- music. The audio system has a music volume setting but there is no
+  music track yet - the engine loop is the only continuous sound;
+- a second pass over the AI tuning once more laps are completed by
+  computer, so that the field can be compared against a human lap time.
 
 ---
 
@@ -139,47 +163,54 @@ The on-screen hints at the bottom of the screen, and the control list on the
 
 These are the decisions that were not obvious from the brief.
 
-**The world is 4000 units square and the design resolution is 1280x720.**
-The camera zoom defaults to 1.9, so about 674x379 world units are visible.
-A car is 68x88 units, which puts it at roughly a fifth of the screen height
-- large enough to read, small enough to see the corner ahead.
+**The world is 4000 units square and the design resolution is
+1280x720.** The camera zoom defaults to 1.9, so about 674x379 world
+units are visible. A car is 68x88 units, which puts it at roughly a
+fifth of the screen height - large enough to read, small enough to see
+the corner ahead.
 
 **The camera's scroll position is the centre of the view.** Phaser 3.60
-changed this; the code was written against the older convention first and
-the camera had to be corrected.
+changed this; the code was written against the older convention first
+and the camera had to be corrected.
 
-**The car's forward vector is `(-sin, -cos)`, not `(cos, sin)`.** The sprite
-points up the screen when its angle is zero, so the physics has to agree
-with the picture or the car drives off at a right angle to the way it is
-pointing.
+**A car's heading is measured on the screen.** An angle of zero points
+up the screen, so the car's forward vector is `(-sin, -cos)` and the
+direction to a point has to be converted the same way. Getting this
+wrong is what made the AI drive away from the circuit.
 
-**Surfaces are stored as a grid, not as bounding boxes.** The sand and grass
-areas are scattered all over the circuit, so one box around them would cover
-the whole track. The grid is 48x48 cells per track.
+**The controller owns the car's angle.** The Matter body is given the
+angle the controller calculated, so a collision can never leave the
+picture and the simulation out of step. The speed the rest of the game
+sees is measured from the body rather than taken from the model, so a
+car that has been stopped by something really has lost its speed.
 
-**The checkpoints are ordered and mandatory.** A lap only counts when every
-checkpoint has been taken in order, so cutting the course cannot shorten a
-lap. The positions are ranked by lap count plus the distance to the next
-checkpoint, which handles a car that has crossed the line but has not yet
-reached the following checkpoint.
+**Surfaces are stored as a grid, not as bounding boxes.** The sand and
+grass areas are scattered all over the circuit, so one box around them
+would cover the whole track. The grid is 48x48 cells per track.
+
+**The checkpoints are ordered and mandatory.** A lap only counts when
+every checkpoint has been taken in order, so cutting the course cannot
+shorten a lap. The positions are ranked by lap count plus the distance
+to the next checkpoint, which handles a car that has crossed the line
+but has not yet reached the following checkpoint.
 
 **The game modes own their own rules.** `GameMode` is an interface with
 `init`, `update`, `hud`, `isWinner` and `resultTitle`; the classic race,
-the tow rush and the knockout each implement it. They share the vehicles,
-the track, the physics and the renderer.
+the tow rush and the knockout each implement it. They share the
+vehicles, the track, the physics and the renderer.
 
-**The simulation is separate from the rendering.** The vehicle controller
-owns the physics body and the driving model, the game mode owns the rules,
-and the HUD only reads state. That separation is what makes an
-authoritative server possible later.
+**The simulation is separate from the rendering.** The vehicle
+controller owns the physics body and the driving model, the game mode
+owns the rules, and the HUD only reads state. That separation is what
+makes an authoritative server possible later.
 
 **Every entity has a stable id** and the race state is plain data, so a
 future multiplayer implementation can serialise it.
 
-**Sprites are rendered by Blender rather than by the browser.** The 3D models
-are converted once into transparent PNGs with a consistent studio light rig,
-so the runtime cost is a normal texture load and the look is consistent
-across every asset.
+**Sprites are rendered by Blender rather than by the browser.** The 3D
+models are converted once into transparent PNGs with a consistent
+studio light rig, so the runtime cost is a normal texture load and the
+look is consistent across every asset.
 
 ---
 
