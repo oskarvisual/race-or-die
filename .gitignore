@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Tooling caches
+.vite/
+.cache/
+coverage/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# The track analysis output. The generated track configuration is
+# committed, but the intermediate masks and previews are not.
+tools/track-masks/
+tools/preview-track-*.png
+tools/startline-*.png
+tools/walk-*.png
+tools/line-*.png
+tools/menu.png
+tools/grid-*.png
+
+# Python caches
+__pycache__/
+*.pyc
+
+# The original 3D source models. They are large and are not needed to
+# play or build the game; the rendered sprites are committed instead.
+# See README.md for where the models come from.
+resources/source-models/

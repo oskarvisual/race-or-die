@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>RACE OR DIE - Track Editor</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; background: #14161c; color: #e8e8ec;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  header { padding: 10px 14px; background: #1c1f27; border-bottom: 2px solid #f2c314; }
+  h1 { margin: 0 0 4px; font-size: 16px; letter-spacing: .08em; }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; }
+  button, select, input {
+    background: #262a35; color: #e8e8ec; border: 1px solid #3c4356;
+    padding: 6px 10px; border-radius: 4px; font: inherit; cursor: pointer;
+  }
+  button:hover { background: #333949; }
+  button.primary { background: #f2c314; color: #14161c; border-color: #f2c314; font-weight: 700; }
+  #wrap { display: flex; gap: 14px; padding: 0 14px 20px; }
+  #stage { position: relative; }
+  canvas { display: block; cursor: crosshair; border: 1px solid #3c4356; }
+  #side { width: 340px; }
+  textarea { width: 100%; height: 420px; background: #10131a; color: #9fe8a0;
+    border: 1px solid #3c4356; font: 11px/1.35 ui-monospace, monospace; }
+  .hint { color: #99a0b3; }
+  .k { color: #f2c314; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RACE OR DIE &mdash; TRACK EDITOR</h1>
+  <div class="hint">
+    Click on the track image to drop racing-line waypoints. Right-click a point to remove it.
+    Drag a point to move it. The export is in normalised 0..1 coordinates.
+  </div>
+</header>
+<div class="bar">
+  <label>Track
+    <select id="track">
+      <option value="1">Track 1 - Beginner Circuit</option>
+      <option value="2">Track 2 - Circular Speedway</option>
+      <option value="3">Track 3 - Grand Circuit</option>
+    </select>
+  </label>
+  <button id="load">Load</button>
+  <button id="undo">Undo</button>
+  <button id="clear">Clear</button>
+  <button id="smooth">Smooth</button>
+  <button id="copy">Copy JSON</button>
+  <button id="download" class="primary">Download waypoints.json</button>
+  <span class="hint" id="count"></span>
+</div>
+<div id="wrap">
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="side">
+    <div class="hint"><span class="k">Ctrl</span>+click adds a point on the road edge (auto-snapped).</div>
+    <textarea id="json" spellcheck="false"></textarea>
+  </div>
+</div>
+<script type="module">
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const jsonEl = document.getElementById('json');
+const countEl = document.getElementById('count');
+
+let img = null;
+let points = [];      // {x, y} in source pixels
+let dragIdx = -1;
+let W = 1254, H = 1254;
+const SNAPS = 60;
+
+const API = '../public/assets/tracks';
+
+async function loadTrack(n) {
+  const folder = `track-0${n}`;
+  const bg = new Image();
+  bg.src = `../public/assets/tracks/${folder}/background.png`;
+  await bg.decode();
+  img = bg; W = bg.width; H = bg.height;
+  cv.width = W; cv.height = H;
+  points = [];
+  try {
+    const res = await fetch(`../public/assets/tracks/${folder}/waypoints.json`);
+    if (res.ok) {
+      const data = await res.json();
+      points = (data.waypoints || []).map(p => ({ x: p.x * W, y: p.y * H }));
+    }
+  } catch (e) { /* no file yet */ }
+  update();
+}
+
+function draw() {
+  if (!img) return;
+  ctx.drawImage(img, 0, 0);
+  // grid
+  ctx.strokeStyle = 'rgba(255,0,255,0.25)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  if (points.length > 1) {
+    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 4; ctx.beginPath();
+    points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.stroke();
+  }
+  points.forEach((p, i) => {
+    ctx.fillStyle = i === 0 ? '#ff3b3b' : '#ffe600';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#14161c'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(String(i), p.x, p.y - 8);
+  });
+}
+
+function update() {
+  draw();
+  countEl.textContent = `${points.length} points`;
+  const out = {
+    waypoints: points.map(p => ({ x: +(p.x / W).toFixed(5), y: +(p.y / H).toFixed(5) }))
+  };
+  jsonEl.value = JSON.stringify(out, null, 2);
+}
+
+function mousePos(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+}
+
+function hit(p) {
+  let best = -1, bd = 12 * 12;
+  points.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+
+cv.addEventListener('mousedown', e => {
+  const p = mousePos(e);
+  if (e.button === 2) { const i = hit(p); if (i >= 0) { points.splice(i, 1); update(); } return; }
+  const i = hit(p);
+  if (i >= 0) { dragIdx = i; return; }
+  points.push(p);
+  update();
+});
+cv.addEventListener('mousemove', e => {
+  if (dragIdx < 0) return;
+  const p = mousePos(e);
+  points[dragIdx] = p;
+  update();
+});
+window.addEventListener('mouseup', () => { dragIdx = -1; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+document.getElementById('load').onclick = () => loadTrack(document.getElementById('track').value);
+document.getElementById('undo').onclick = () => { points.pop(); update(); };
+document.getElementById('clear').onclick = () => { points = []; update(); };
+document.getElementById('smooth').onclick = () => {
+  for (let pass = 0; pass < 3; pass++) {
+    const p = points.map(q => ({ ...q }));
+    for (let i = 1; i < points.length - 1; i++) {
+      p[i] = {
+        x: points[i - 1].x * .25 + points[i].x * .5 + points[i + 1].x * .25,
+        y: points[i - 1].y * .25 + points[i].y * .5 + points[i + 1].y * .25,
+      };
+    }
+    points = p;
+  }
+  update();
+};
+document.getElementById('copy').onclick = async () => {
+  await navigator.clipboard.writeText(jsonEl.value);
+  countEl.textContent = 'copied';
+};
+document.getElementById('download').onclick = () => {
+  const n = document.getElementById('track').value;
+  const blob = new Blob([jsonEl.value], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `waypoints-track-0${n}.json`;
+  a.click();
+};
+
+loadTrack('1');
+</script>
+</body>
+</html>

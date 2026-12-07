@@ -1,0 +1,109 @@
+{
+  "id": "track-03",
+  "name": "Grand Circuit",
+  "difficulty": "Advanced",
+  "world": {
+    "width": 4000,
+    "height": 4000,
+    "sourceImage": "assets/tracks/track-03/background.webp",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "camera": {
+    "zoom": 1.9,
+    "minZoom": 1.2,
+    "maxZoom": 3.0,
+    "bounds": {
+      "minX": 0.015,
+      "maxX": 0.985,
+      "minY": 0.015,
+      "maxY": 0.985
+    }
+  },
+  "startLine": {
+    "x": 0.52396,
+    "y": 0.71565,
+    "angle": -0.0171,
+    "length": 0.04
+  },
+  "startGrid": [
+    {
+      "x": 0.51431,
+      "y": 0.71199,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.51444,
+      "y": 0.71965,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.50601,
+      "y": 0.71213,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.50614,
+      "y": 0.71979,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.4977,
+      "y": 0.71227,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.49783,
+      "y": 0.71994,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.4894,
+      "y": 0.71241,
+      "angle": -0.0171
+    },
+    {
+      "x": 0.48953,
+      "y": 0.72008,
+      "angle": -0.0171
+    }
+  ],
+  "gridAngle": -0.0171,
+  "towTruck": {
+    "x": 0.96061,
+    "y": 0.08035,
+    "angle": 0.3125,
+    "platform": {
+      "width": 0.05,
+      "length": 0.028
+    }
+  },
+  "surfaceDefaults": {
+    "asphalt": {
+      "maxSpeed": 1.0,
+      "accel": 1.0,
+      "grip": 1.0,
+      "drag": 1.0
+    },
+    "kerb": {
+      "maxSpeed": 0.93,
+      "accel": 0.92,
+      "grip": 0.82,
+      "drag": 1.05
+    },
+    "grass": {
+      "maxSpeed": 0.56,
+      "accel": 0.46,
+      "grip": 0.62,
+      "drag": 1.75
+    },
+    "sand": {
+      "maxSpeed": 0.44,
+      "accel": 0.34,
+      "grip": 0.46,
+      "drag": 2.5
+    }
+  }
+}

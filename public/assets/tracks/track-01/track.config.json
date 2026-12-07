@@ -1,0 +1,109 @@
+{
+  "id": "track-01",
+  "name": "Beginner Circuit",
+  "difficulty": "Beginner",
+  "world": {
+    "width": 4000,
+    "height": 4000,
+    "sourceImage": "assets/tracks/track-01/background.webp",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "camera": {
+    "zoom": 1.9,
+    "minZoom": 1.2,
+    "maxZoom": 3.0,
+    "bounds": {
+      "minX": 0.015,
+      "maxX": 0.985,
+      "minY": 0.015,
+      "maxY": 0.985
+    }
+  },
+  "startLine": {
+    "x": 0.52396,
+    "y": 0.71885,
+    "angle": -0.0099,
+    "length": 0.04
+  },
+  "startGrid": [
+    {
+      "x": 0.51434,
+      "y": 0.71511,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.51442,
+      "y": 0.72278,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.50603,
+      "y": 0.71519,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.50611,
+      "y": 0.72286,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.49773,
+      "y": 0.71528,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.4978,
+      "y": 0.72294,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.48942,
+      "y": 0.71536,
+      "angle": -0.0099
+    },
+    {
+      "x": 0.4895,
+      "y": 0.72303,
+      "angle": -0.0099
+    }
+  ],
+  "gridAngle": -0.0099,
+  "towTruck": {
+    "x": 0.94734,
+    "y": 0.35705,
+    "angle": -1.0524,
+    "platform": {
+      "width": 0.05,
+      "length": 0.028
+    }
+  },
+  "surfaceDefaults": {
+    "asphalt": {
+      "maxSpeed": 1.0,
+      "accel": 1.0,
+      "grip": 1.0,
+      "drag": 1.0
+    },
+    "kerb": {
+      "maxSpeed": 0.93,
+      "accel": 0.92,
+      "grip": 0.82,
+      "drag": 1.05
+    },
+    "grass": {
+      "maxSpeed": 0.56,
+      "accel": 0.46,
+      "grip": 0.62,
+      "drag": 1.75
+    },
+    "sand": {
+      "maxSpeed": 0.44,
+      "accel": 0.34,
+      "grip": 0.46,
+      "drag": 2.5
+    }
+  }
+}

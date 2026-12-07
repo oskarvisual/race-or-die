@@ -1,0 +1,109 @@
+{
+  "id": "track-02",
+  "name": "Circular Speedway",
+  "difficulty": "Intermediate",
+  "world": {
+    "width": 4000,
+    "height": 4000,
+    "sourceImage": "assets/tracks/track-02/background.webp",
+    "sourceSize": [
+      1254,
+      1254
+    ]
+  },
+  "camera": {
+    "zoom": 1.9,
+    "minZoom": 1.2,
+    "maxZoom": 3.0,
+    "bounds": {
+      "minX": 0.015,
+      "maxX": 0.985,
+      "minY": 0.015,
+      "maxY": 0.985
+    }
+  },
+  "startLine": {
+    "x": 0.53674,
+    "y": 0.70288,
+    "angle": 0.0,
+    "length": 0.04
+  },
+  "startGrid": [
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    },
+    {
+      "x": 0.53674,
+      "y": 0.70288,
+      "angle": 0.0
+    }
+  ],
+  "gridAngle": 0.0,
+  "towTruck": {
+    "x": 0.0167,
+    "y": 0.41272,
+    "angle": 1.7847,
+    "platform": {
+      "width": 0.05,
+      "length": 0.028
+    }
+  },
+  "surfaceDefaults": {
+    "asphalt": {
+      "maxSpeed": 1.0,
+      "accel": 1.0,
+      "grip": 1.0,
+      "drag": 1.0
+    },
+    "kerb": {
+      "maxSpeed": 0.93,
+      "accel": 0.92,
+      "grip": 0.82,
+      "drag": 1.05
+    },
+    "grass": {
+      "maxSpeed": 0.56,
+      "accel": 0.46,
+      "grip": 0.62,
+      "drag": 1.75
+    },
+    "sand": {
+      "maxSpeed": 0.44,
+      "accel": 0.34,
+      "grip": 0.46,
+      "drag": 2.5
+    }
+  }
+}
