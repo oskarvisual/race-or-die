@@ -858,9 +858,11 @@ export class RaceScene extends Phaser.Scene {
   // Camera
   // -----------------------------------------------------------------------
   private updateCamera(dt: number, locked: boolean): void {
-    const cam = this.cameras.main;
+    // The camera and the track may not exist yet: the scene can be
+    // restarted while the previous frame is still being stepped.
+    const cam = this.cameras?.main;
     const player = this.playerCar;
-    if (!player) return;
+    if (!cam || !player || !this.track) return;
 
     const world = this.track.config.world;
     const zoom = store().settings.cameraZoom;
