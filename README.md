@@ -10,6 +10,8 @@ racers.
 
 ![The main menu](tools/menu.jpg)
 
+![A race on the Beginner Circuit](tools/race.jpg)
+
 ---
 
 ## Running it
