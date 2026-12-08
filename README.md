@@ -134,8 +134,12 @@ be serialised.
 
 Nothing in the game is third-party music or art from a commercial game.
 
-- **The vehicle.** The Kenney `race` sports car, rendered from its GLB
-  model into eight colour variants by `tools/render_sprites.py`. The
+- **The vehicle.** The Kenney `sedan-sports` car, rendered from its GLB
+  model into eight colour variants by `tools/render_sprites.py`. It was
+  picked from the kit with `tools/compare_cars.py`, which renders the
+  models side by side: the sedan sports has the clean bodywork, the
+  windscreen and the rear window that read well from directly above.
+  The
   recolouring happens at the texture atlas level: the painted bodywork
   swatches are replaced in a clone of the atlas, so the tyres stay black,
   the glass stays clear and the headlights keep their own colour. A

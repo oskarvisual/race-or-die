@@ -47,8 +47,11 @@ a race can be restarted without reloading the page.
 
 ### Assets
 
-- **Vehicle sprites.** The Kenney `race` sports car is rendered from its
-  GLB with Blender 5.3 into eight colour variants. The recolouring
+- **Vehicle sprites.** The Kenney `sedan-sports` car is rendered from its
+  GLB with Blender 5.3 into eight colour variants. The model was picked
+  from the kit with `tools/compare_cars.py`, which renders them side by
+  side; the sedan sports has the clean bodywork and the glass that read
+  well from directly above. The recolouring
   happens at the *texture atlas* level: the painted bodywork swatches are
   replaced in a clone of `colormap.png`, so the tyres stay black, the
   glass stays clear and the headlights keep their own colour. A global
@@ -165,9 +168,9 @@ These are the decisions that were not obvious from the brief.
 
 **The world is 4000 units square and the design resolution is
 1280x720.** The camera looks down from a height, so the zoom defaults to
-0.5 and about 2560x1440 world units are visible - two thirds of the
+0.4 and about 3200x1800 world units are visible - four fifths of the
 circuit, the view from a helicopter. The cars are drawn much larger
-than they would be in a close-up view to match: a car is 184x236 units,
+than they would be in a close-up view to match: a car is 190x245 units,
 which is about a fifth of the screen height. The player can read the
 corners ahead and see where the other cars are.
 
@@ -175,10 +178,11 @@ corners ahead and see where the other cars are.
 changed this; the code was written against the older convention first
 and the camera had to be corrected.
 
-**The zoom is configurable between 0.32 and 1.1.** The lower end shows
+**The zoom is configurable between 0.26 and 1.0.** The lower end shows
 the whole circuit at once, the upper end is a close-up of the car. The
 default is the helicopter view, because that is the view that makes the
-race readable.
+race readable. A saved zoom from before the change is migrated the first
+time the save is read, so nobody is left with the old, too-close view.
 
 **A car's heading is measured on the screen.** An angle of zero points
 up the screen, so the car's forward vector is `(-sin, -cos)` and the
