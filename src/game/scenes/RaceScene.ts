@@ -441,14 +441,14 @@ export class RaceScene extends Phaser.Scene {
       const shadow = this.add
         .image(x, y + 4, `shadow-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(204, 262)
+        .setDisplaySize(210, 270)
         .setAlpha(0.42)
         .setDepth(10);
 
       const sprite = this.add
         .image(x, y, `car-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(184, 236)
+        .setDisplaySize(190, 245)
         .setDepth(20);
 
       const body = this.matter.add.rectangle(

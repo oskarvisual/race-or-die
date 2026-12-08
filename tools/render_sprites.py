@@ -98,8 +98,8 @@ def build_lighting() -> None:
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.62, 0.70, 0.85, 1.0)
-        bg.inputs[1].default_value = 0.55
+        bg.inputs[0].default_value = (0.55, 0.63, 0.80, 1.0)
+        bg.inputs[1].default_value = 0.42
 
     def area(name: str, loc: tuple, energy: float, size: float, color: tuple):
         data = bpy.data.lights.new(name, type='AREA')
@@ -114,10 +114,10 @@ def build_lighting() -> None:
 
     # Key light from the upper-left: shadows fall to the lower-right,
     # matching the racetrack art direction.
-    area("Key", (-6.0, -5.0, 11.0), 1400.0, 9.0, (1.0, 0.97, 0.90))
-    area("Fill", (7.0, 6.0, 7.0), 420.0, 12.0, (0.85, 0.90, 1.0))
-    area("Rim", (0.0, 9.0, 4.0), 260.0, 8.0, (1.0, 1.0, 1.0))
-    area("Top", (0.0, 0.0, 14.0), 300.0, 14.0, (1.0, 0.98, 0.95))
+    area("Key", (-7.0, -4.5, 7.5), 2600.0, 6.0, (1.0, 0.95, 0.86))
+    area("Fill", (7.5, 5.5, 5.5), 700.0, 10.0, (0.78, 0.86, 1.0))
+    area("Rim", (1.5, 8.5, 3.2), 420.0, 7.0, (1.0, 1.0, 1.0))
+    area("Top", (0.0, 0.0, 13.0), 500.0, 12.0, (1.0, 0.98, 0.94))
 
 
 def add_shadow_catcher(size: float, z: float = 0.0):
@@ -199,56 +199,66 @@ def mesh_objects(objs: list) -> list:
     return [o for o in objs if o.type == 'MESH']
 
 
+def world_bounds(objs: list) -> tuple[Vector, Vector] | None:
+    """The bounding box of the model in world space.
+
+    The objects' own `bound_box` is in local space, so it does not follow
+    a rotation that has been applied to the object. The real vertices are
+    used instead, so that the box is right whichever way the model is
+    turned.
+    """
+    meshes = mesh_objects(objs)
+    if not meshes:
+        return None
+    bpy.context.view_layer.update()
+    lo = Vector((math.inf, math.inf, math.inf))
+    hi = Vector((-math.inf, -math.inf, -math.inf))
+    for obj in meshes:
+        matrix = obj.matrix_world
+        for vert in obj.data.vertices:
+            p = matrix @ vert.co
+            for i in range(3):
+                lo[i] = min(lo[i], p[i])
+                hi[i] = max(hi[i], p[i])
+    return lo, hi
+
+
 def normalize_scale(objs: list, target: float) -> None:
     """Uniformly scale so the model's largest screen-plane span equals `target`.
 
     The camera looks straight down -Z, so the visible plane is world X/Y.
-    The span is measured there, which for the Kenney car (after it has been
-    laid down) is its length.
+    The span is measured there, which for the Kenney car (after it has
+    been laid down) is its length.
     """
-    meshes = mesh_objects(objs)
-    if not meshes:
+    bounds = world_bounds(objs)
+    if bounds is None:
         return
-    bpy.context.view_layer.update()
-    pts = []
-    for obj in meshes:
-        for corner in obj.bound_box:
-            pts.append(obj.matrix_world @ Vector(corner))
-    if not pts:
-        return
-    span = max(max(p.x for p in pts) - min(p.x for p in pts),
-               max(p.y for p in pts) - min(p.y for p in pts))
+    lo, hi = bounds
+    span = max(hi.x - lo.x, hi.y - lo.y)
     if span <= 0:
         return
     factor = target / span
-    for obj in meshes:
+    for obj in mesh_objects(objs):
         obj.scale = (obj.scale.x * factor, obj.scale.y * factor, obj.scale.z * factor)
     bpy.context.view_layer.update()
 
 
 def place_on_ground(objs: list) -> None:
-    """Drop the model so its base rests on Z=0 and it is centred on X/Y."""
-    meshes = mesh_objects(objs)
-    if not meshes:
+    """Centre the model on X/Y and drop it so its base rests on Z=0."""
+    bounds = world_bounds(objs)
+    if bounds is None:
         return
-    bpy.context.view_layer.update()
-    pts = []
-    for obj in meshes:
-        for corner in obj.bound_box:
-            pts.append(obj.matrix_world @ Vector(corner))
-    if not pts:
-        return
-    min_z = min(p.z for p in pts)
-    cx = (max(p.x for p in pts) + min(p.x for p in pts)) / 2.0
-    cy = (max(p.y for p in pts) + min(p.y for p in pts)) / 2.0
-    for obj in meshes:
+    lo, hi = bounds
+    cx = (hi.x + lo.x) / 2.0
+    cy = (hi.y + lo.y) / 2.0
+    for obj in mesh_objects(objs):
         obj.location.x -= cx
         obj.location.y -= cy
-        obj.location.z -= min_z
+        obj.location.z -= lo.z
     bpy.context.view_layer.update()
 
 
-def setup_camera(target_size: float, margin: float = 1.32) -> None:
+def setup_camera(target_size: float, margin: float = 1.16) -> None:
     cam_data = bpy.data.cameras.new("TopCam")
     cam_data.type = 'ORTHO'
     cam_data.ortho_scale = target_size * margin
@@ -320,20 +330,22 @@ CAR_COLORS = {
 }
 
 # Atlas swatches (32x32 grid in the 512x512 colormap) that hold the painted
-# bodywork of the Kenney `race` car, expressed as (col, row-from-bottom).
+# bodywork of the Kenney car, expressed as (col, row-from-bottom).
 #
 # Derived from the UV footprint of the body mesh and verified visually with
-# tools/debug_swatches.py:
-#   (13,8..11)  - the main body panels (hood, roof, sills, bumpers)
-#   (7,4..7)    - the nose panel and the lower flanks
+# tools/debug_swatches.py and tools/compare_cars.py:
+#   (7,4..6)    - the flanks and the shoulders of the body
+#   (7,9..10)   - the roof and the bonnet
+#   (13,9..11)  - the bumpers, the sills and the spoiler
 #
 # Wheels, glass and lights are deliberately excluded:
-#   tyres use (5,4..7); glass uses (1,2)/(1,3); headlights use (9,8..11).
-# Those swatches are never recoloured, so tyres stay black, windows stay
-# clear and lights keep their own colour.
+#   tyres use (5,4..7); the rims use (11,4..5); the glass uses (1,2)/(1,3);
+#   the headlights use (9,8..11). Those swatches are never recoloured, so
+# the tyres stay black, the windows stay clear and the lights keep their
+# own colour.
 PAINT_SWATCHES = [
-    (13, 8), (13, 9), (13, 10), (13, 11),
-    (7, 4), (7, 5), (7, 6), (7, 7),
+    (7, 4), (7, 5), (7, 6), (7, 9), (7, 10),
+    (13, 9), (13, 10), (13, 11),
 ]
 
 
@@ -379,6 +391,8 @@ def render_car_variants(model_path: Path, out_dir: Path, target_size: float) -> 
         # screen, which is the convention used for the in-game sprite (the
         # car drives "north").
         rotate_model(objs, 'X', -90.0)
+        # The car is turned so that its nose points up the screen.
+        rotate_model(objs, 'Z', 180.0)
         normalize_scale(objs, target_size)
         place_on_ground(objs)
 
@@ -439,9 +453,9 @@ def render_props() -> None:
 
 def main() -> None:
     log(f"project: {PROJECT}")
-    car_source = SOURCE / "Models" / "GLB format" / "race.glb"
+    car_source = SOURCE / "Models" / "GLB format" / "sedan-sports.glb"
     if car_source.exists():
-        render_car_variants(car_source, OUT / "vehicles", 2.6)
+        render_car_variants(car_source, OUT / "vehicles", 2.9)
     else:
         log(f"SKIP missing car source {car_source}")
     render_props()

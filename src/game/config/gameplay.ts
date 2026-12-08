@@ -40,7 +40,7 @@ export const VEHICLE = {
    * the helicopter shot.
    */
   halfWidth: 92,
-  halfLength: 148,
+  halfLength: 150,
 
   /** Top speed on asphalt, world units per second. */
   maxSpeed: 430,
@@ -115,15 +115,15 @@ export const SURFACE_SAMPLE = {
  */
 export const CAMERA = {
   /**
-   * The default zoom. Below one, because the camera is looking down
-   * from a height: at 0.5 the visible area is about 2560x1440 world
-   * units, which is two thirds of the circuit.
+   * The default zoom. Below one, because the camera is looking down from
+   * a height: at 0.4 the visible area is about 3200x1800 world units,
+   * which is a good part of the circuit without the whole of it.
    */
-  defaultZoom: 0.5,
+  defaultZoom: 0.4,
   /** The lowest the player may zoom out. */
-  minZoom: 0.32,
+  minZoom: 0.26,
   /** The highest the player may zoom in. */
-  maxZoom: 1.1,
+  maxZoom: 1.0,
   /** How quickly the camera catches up to the player, per second. */
   followLerp: 5.5,
   /**
