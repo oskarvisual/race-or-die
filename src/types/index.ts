@@ -125,6 +125,11 @@ export interface TrackConfig {
   name: string;
   difficulty: string;
   world: { width: number; height: number; sourceImage: string; sourceSize: [number, number] };
+  /**
+   * The part of the world the circuit uses, in world fractions. The
+   * camera is kept inside these bounds.
+   */
+  bounds: { minX: number; minY: number; maxX: number; maxY: number };
   camera: {
     zoom: number;
     minZoom: number;
@@ -134,6 +139,8 @@ export interface TrackConfig {
   startLine: { x: number; y: number; angle: number; length: number };
   startGrid: Array<{ x: number; y: number; angle: number }>;
   gridAngle: number;
+  /** Where the starting traffic light stands, in world fractions. */
+  trafficLight: { x: number; y: number };
   towTruck: {
     x: number;
     y: number;

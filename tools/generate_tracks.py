@@ -44,9 +44,9 @@ ID = {name: idx for idx, name in SURFACES.items()}
 SURFACE_GRID = 48
 
 TRACK_META = {
-    1: {"id": "track-01", "name": "Beginner Circuit", "difficulty": "Beginner", "worldSize": 4000},
-    2: {"id": "track-02", "name": "Circular Speedway", "difficulty": "Intermediate", "worldSize": 4000},
-    3: {"id": "track-03", "name": "Grand Circuit", "difficulty": "Advanced", "worldSize": 4000},
+    1: {"id": "track-01", "name": "Beginner Circuit", "difficulty": "Beginner", "worldSize": 9000},
+    2: {"id": "track-02", "name": "Circular Speedway", "difficulty": "Intermediate", "worldSize": 9000},
+    3: {"id": "track-03", "name": "Grand Circuit", "difficulty": "Advanced", "worldSize": 9000},
 }
 
 
@@ -591,7 +591,7 @@ def build_track(n: int) -> None:
     checkpoints.insert(0, {"x": round(sx / W, 5), "y": round(sy / H, 5), "r": 0.06})
 
     # --- start grid -----------------------------------------------------
-    grid = build_grid(sx, sy, line, W, H)
+    grid = build_grid(sx, sy, line, W, H, driv, info["worldSize"])
 
     # --- surfaces -------------------------------------------------------
     surfaces = extract_surface_zones(mask, W, H)
@@ -616,10 +616,20 @@ def build_track(n: int) -> None:
             "sourceImage": f"assets/tracks/{info['id']}/background.webp",
             "sourceSize": meta["sourceSize"],
         },
+        "bounds": {
+            # The part of the world the circuit actually uses. The camera
+            # is kept close to these bounds, so that it never wanders
+            # far off the track and into the empty margins of the
+            # artwork.
+            "minX": round(min(p[0] for p in line) / W, 5),
+            "minY": round(min(p[1] for p in line) / H, 5),
+            "maxX": round(max(p[0] for p in line) / W, 5),
+            "maxY": round(max(p[1] for p in line) / H, 5),
+        },
         "camera": {
-            "zoom": 0.4,
-            "minZoom": 0.26,
-            "maxZoom": 1.0,
+            "zoom": 0.18,
+            "minZoom": 0.12,
+            "maxZoom": 0.45,
             "bounds": {"minX": 0.015, "maxX": 0.985, "minY": 0.015, "maxY": 0.985},
         },
         "startLine": {
@@ -630,6 +640,7 @@ def build_track(n: int) -> None:
         },
         "startGrid": grid["positions"],
         "gridAngle": grid["angle"],
+        "trafficLight": grid["light"],
         "towTruck": objects["towTruck"],
         "surfaceDefaults": {
             "asphalt": {"maxSpeed": 1.0, "accel": 1.0, "grip": 1.0, "drag": 1.0},
@@ -705,38 +716,123 @@ def offset_inward(
     return out
 
 
-def build_grid(sx: int, sy: int, line, W: int, H: int) -> dict:
+def road_width_at(driv: np.ndarray, sx: int, sy: int, axis: str = "y") -> float:
+    """How wide the road is at a point, in mask pixels.
+
+    The grid has to fit on the tarmac, so the width is measured from the
+    mask rather than guessed.
+
+    `axis` is the direction the width is measured across: "y" walks a
+    column and so measures a road that runs along x, and "x" walks a row
+    and measures a road that runs along y.
+    """
+    if axis == "x":
+        row = driv[int(np.clip(sy, 0, driv.shape[0] - 1)), :]
+        start = sx
+        while start > 0 and row[start - 1]:
+            start -= 1
+        end = sx
+        while end < len(row) - 1 and row[end + 1]:
+            end += 1
+        return float(end - start + 1)
+    column = driv[:, int(np.clip(sx, 0, driv.shape[1] - 1))]
+    above = sy
+    while above > 0 and column[above - 1]:
+        above -= 1
+    below = sy
+    while below < len(column) - 1 and column[below + 1]:
+        below += 1
+    return float(below - above + 1)
+
+
+def build_grid(sx: int, sy: int, line, W: int, H: int, driv=None, world: int = 9000) -> dict:
     """Starting grid positions.
 
     The cars line up on the main straight, just behind the start/finish
     line, in the painted grid boxes that the artwork shows. The direction
     of travel is taken from the racing line at the start line, so the
     grid always faces the way the cars will actually drive.
+
+    The spacing is worked out in **world units**, not in mask pixels, so
+    that the grid always matches the size of the car whatever the world
+    happens to be scaled to. One mask pixel is `world / W` world units.
     """
     idx = min(range(len(line)), key=lambda i: abs(line[i][0] - sx) + abs(line[i][1] - sy))
-    j = min(idx + 8, len(line) - 1)
+    # The direction of travel is taken from the racing line a little way
+    # along from the start line. The line is a closed loop, so the step
+    # has to wrap around the end of the list.
+    j = (idx + 8) % len(line)
     p0, p1 = line[idx], line[j]
     dx, dy = p1[0] - p0[0], p1[1] - p0[1]
     norm = math.hypot(dx, dy) or 1.0
     ux, uy = dx / norm, dy / norm
-    angle = math.atan2(uy, ux)
+    # The sprite of a car points "up" the screen when its angle is zero,
+    # so the forward vector of a car at angle `a` is (-sin a, -cos a).
+    # The angle that makes the car travel along (ux, uy) is therefore
+    # atan2(-ux, -uy).
+    angle = math.atan2(-ux, -uy)
 
-    # The cars sit a little way behind the line and are staggered across
-    # the width of the road. The spacing is in mask pixels; the road is
-    # roughly 12 mask pixels wide.
+    # The cars line up behind the start line, staggered across the width
+    # of the road.
+    #
+    # The spacing is in world units. The car is 81 units wide and 137
+    # long, and the road on the main straight is about 207 units across,
+    # so two cars sit side by side with a little room between them and
+    # the rows are far enough apart that a car can pull away without
+    # being pushed into the one in front.
+    #
+    # The width of the road at the start line is measured from the mask,
+    # so that the grid always fits on the tarmac whatever the circuit.
+    unit = world / W  # world units per mask pixel
+    # The width of the road is measured across the direction of travel,
+    # so that the grid always fits on the tarmac whatever the circuit.
+    if abs(ux) >= abs(uy):
+        road = road_width_at(driv, sx, sy, "y") * unit
+    else:
+        road = road_width_at(driv, sx, sy, "x") * unit
+    car_width = 81.0
+    car_length = 137.0
+    # The gap left between the two columns and between the rows.
+    gap = 34.0
+    column = car_width + gap
+    row = car_length + 46.0
+    # The whole grid has to fit on the road, so the lateral spread is
+    # capped at the width of the tarmac.
+    lateral = min(column, max(car_width, (road - gap) * 0.5))
     positions = []
-    for row in range(4):
+    for r in range(4):
         for col in range(2):
-            back = 3.0 + row * 2.6
-            side = (col - 0.5) * 2.4
-            x = sx - ux * back - uy * side
-            y = sy - uy * back + ux * side
+            # The front row is set back from the start line, so that the
+            # cars cross it only when the race begins.
+            back = car_length * 0.5 + 140.0 + row * r
+            side = (col - 0.5) * lateral
+            # The offsets are in world units, but the grid is built in
+            # mask pixels, so they are converted back before they are
+            # added to the start line.
+            b = back / unit
+            s = side / unit
+            x = sx - ux * b - uy * s
+            y = sy - uy * b + ux * s
             positions.append({
                 "x": round(x / W, 5),
                 "y": round(y / H, 5),
                 "angle": round(angle, 4),
             })
-    return {"positions": positions, "angle": round(angle, 4)}
+
+    # The traffic light stands on the inside of the start line, just off
+    # the edge of the tarmac, where the drivers can see it. It is placed
+    # relative to the racing line so that it always sits on the same
+    # side of the road as the grid.
+    light_side = -1.0
+    light_back = 120.0
+    light_out = road * 0.5 + 120.0
+    lb = light_back / unit
+    lo = light_out / unit
+    light = {
+        "x": round((sx - ux * lb + (-uy) * lo * light_side) / W, 5),
+        "y": round((sy - uy * lb + ux * lo * light_side) / H, 5),
+    }
+    return {"positions": positions, "angle": round(angle, 4), "light": light}
 
 
 def trace_ring(mask: np.ndarray) -> list[tuple[int, int]]:

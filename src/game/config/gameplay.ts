@@ -27,7 +27,7 @@ export const PHYSICS = {
 /**
  * Arcade vehicle handling model.
  *
- * These are expressed in world units (the world is 4000 units across) and
+ * These are expressed in world units (the world is 9000 units across) and
  * seconds. The model is deliberately simple and heavily damped so that the
  * car feels weighty but remains controllable.
  */
@@ -35,33 +35,33 @@ export const VEHICLE = {
   /**
    * Collision body half-extents, in world units.
    *
-   * The camera looks down from a height, so the car is drawn much larger
-   * than it would be in a close-up view: it has to stay readable from
-   * the helicopter shot.
+   * The road on the main straight is about 88 units wide, so a car that
+   * is 36 units wide takes up a bit over a third of it - the way a car
+   * looks on a toy circuit.
    */
-  halfWidth: 92,
-  halfLength: 150,
+  halfWidth: 40,
+  halfLength: 68,
 
   /** Top speed on asphalt, world units per second. */
-  maxSpeed: 430,
+  maxSpeed: 960,
   /** Speed the car falls back to from a maximum, in units/s^2. */
-  reverseMaxSpeed: 200,
+  reverseMaxSpeed: 440,
 
   /** Acceleration on asphalt, units/s^2. */
-  acceleration: 700,
+  acceleration: 1560,
   /** Braking deceleration, units/s^2. */
-  braking: 1000,
+  braking: 2240,
   /** Deceleration when coasting, units/s^2. */
-  engineDrag: 150,
+  engineDrag: 340,
   /** Extra rolling resistance. */
-  rollingResistance: 22,
+  rollingResistance: 50,
 
   /** Steering rate at low speed, radians per second. */
   steerRateLow: 3.0,
   /** Steering rate at high speed, radians per second. */
   steerRateHigh: 2.6,
   /** Speed at which steering transitions from low to high. */
-  steerSpeedBlend: 430,
+  steerSpeedBlend: 960,
 
   /** How much of the lateral velocity is scrubbed per second on asphalt. */
   lateralGrip: 9.5,
@@ -70,23 +70,53 @@ export const VEHICLE = {
   /** Steering authority multiplier while drifting. */
   driftSteerBoost: 1.35,
   /** Extra forward thrust while drifting. */
-  driftThrust: 240,
+  driftThrust: 540,
   /** Minimum speed required to start a drift. */
-  driftMinSpeed: 120,
+  driftMinSpeed: 270,
+
+  /**
+   * The grip of the tyres, as the sideways acceleration the car can
+   * hold, in world units per second squared.
+   *
+   * This is what makes the car drive rather than slide: the sideways
+   * velocity is scrubbed off at this rate, so a corner has to be taken
+   * slowly enough for the tyres to hold.
+   */
+  gripAcceleration: 2400,
+  /**
+   * How much of the grip is left when the car is drifting. The handbrake
+   * takes most of it away, which is what makes the car slide.
+   */
+  driftGripFactor: 0.12,
+  /**
+   * The sideways acceleration a car can hold at full speed. It is what
+   * sets the fastest speed a corner can be taken at.
+   */
+  corneringGrip: 2100,
+
+  /**
+   * How hard the traction works towards the wanted speed, as a fraction
+   * of the difference in speed. The bigger this is, the more the car
+   * feels like it is on rails.
+   */
+  tractionGain: 2.4,
 
   /** Body restitution (bounciness) on collisions. */
   restitution: 0.28,
   /** Body friction against the world. */
   friction: 0.04,
-  /** Body density, used to size the collision mass. */
-  density: 0.0016,
+  /**
+   * The body's density. It is chosen so that the car weighs one unit,
+   * which keeps the force arithmetic in the controller simple.
+   */
+  density: 0.0001,
   /** Extra impulse applied to other bodies when this vehicle hits them. */
   collisionPush: 0.42,
 
   /** Seconds of "stuck" detection before the vehicle is nudged free. */
   stuckTimeout: 4.0,
   /** Speed above which the vehicle is considered moving. */
-  movingSpeed: 38,
+  movingSpeed: 86,
 } as const;
 
 /** Default surface behaviour. Track configs may override these. */
@@ -119,13 +149,20 @@ export const CAMERA = {
    * a height: at 0.4 the visible area is about 3200x1800 world units,
    * which is a good part of the circuit without the whole of it.
    */
-  defaultZoom: 0.4,
+  defaultZoom: 0.18,
   /** The lowest the player may zoom out. */
-  minZoom: 0.26,
+  minZoom: 0.12,
   /** The highest the player may zoom in. */
-  maxZoom: 1.0,
+  maxZoom: 0.45,
   /** How quickly the camera catches up to the player, per second. */
   followLerp: 5.5,
+  /**
+   * How close to the edge of the picture the car may get, in world
+   * units. The camera follows with a lag so that the view feels like a
+   * helicopter, but the lag is capped so that the car is always on
+   * screen.
+   */
+  carMargin: 700,
   /**
    * How far the camera looks ahead of the player, as a fraction of the
    * visible width. The helicopter view is high enough that the player can

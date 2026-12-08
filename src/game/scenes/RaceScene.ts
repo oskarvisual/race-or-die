@@ -15,7 +15,7 @@ import Phaser from 'phaser';
 import { Matter, type MatterBody } from '../physics/matter';
 import type { DriveInput, GameModeId, VehicleColorId, VehicleState } from '../../types';
 import { VEHICLE_COLORS } from '../../types';
-import { CAMERA, MODES, VEHICLE } from '../config/gameplay';
+import { CAMERA, COUNTDOWN, MODES, VEHICLE } from '../config/gameplay';
 import { PALETTE } from '../config/theme';
 import { loadTrack, surfaceProperties, type TrackData } from '../tracks/TrackLoader';
 import { buildSurfaceMap, type SurfaceMap } from '../systems/SurfaceMap';
@@ -89,6 +89,8 @@ export class RaceScene extends Phaser.Scene {
   private playerCar!: CarRuntime;
   private mode!: GameMode;
   private hud!: RaceHud;
+  /** The camera the HUD is drawn on, square to the screen. */
+  private uiCamera!: Phaser.Cameras.Scene2D.Camera;
   private effects!: EffectsSystem;
   private light!: TrafficLight;
   private keyboard!: CombinedInputSource;
@@ -276,9 +278,11 @@ export class RaceScene extends Phaser.Scene {
       .setDepth(-100);
 
     // The camera is locked to the track: no rotation, no zoom changes
-    // beyond the player's setting.
+    // beyond the player's setting. The bounds are worked out in
+    // `updateCamera`, because the camera has to stay on the circuit
+    // rather than on the whole of the world, and Phaser's own bounds
+    // do not know the difference.
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, world.width, world.height);
     cam.setRotation(0);
     cam.setZoom(store().settings.cameraZoom);
 
@@ -317,9 +321,11 @@ export class RaceScene extends Phaser.Scene {
 
     // The traffic light, above the start line in world space.
     // The light stands on the inside of the start/finish line, clear of
-    // the racing surface.
-    const lightX = start.x * world.width - 300;
-    const lightY = start.y * world.height - 300;
+    // the racing surface. Its place is worked out from the track itself,
+    // so that it is always on the same side of the road as the grid.
+    const lightPos = this.track.config.trafficLight;
+    const lightX = lightPos ? lightPos.x * world.width : start.x * world.width - 680;
+    const lightY = lightPos ? lightPos.y * world.height : start.y * world.height - 680;
     this.light = new TrafficLight(this, lightX, lightY);
 
     // The tow truck, for the Tow Rush mode.
@@ -441,14 +447,14 @@ export class RaceScene extends Phaser.Scene {
       const shadow = this.add
         .image(x, y + 4, `shadow-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(210, 270)
+        .setDisplaySize(194, 248)
         .setAlpha(0.42)
         .setDepth(10);
 
       const sprite = this.add
         .image(x, y, `car-${color}`)
         .setOrigin(0.5)
-        .setDisplaySize(190, 245)
+        .setDisplaySize(176, 226)
         .setDepth(20);
 
       const body = this.matter.add.rectangle(
@@ -546,7 +552,12 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private buildHud(): void {
-    this.hud = new RaceHud(this, () => this.togglePause());
+    // The HUD is drawn on its own camera. The main camera is zoomed
+    // out to give the helicopter view of the circuit, and that zoom is
+    // applied to everything on it, so the HUD needs a camera of its own
+    // to stay square to the screen.
+    this.uiCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
+    this.hud = new RaceHud(this, () => this.togglePause(), this.uiCamera);
     this.debugGraphics = this.add.graphics().setDepth(500).setVisible(false);
   }
 
@@ -621,6 +632,10 @@ export class RaceScene extends Phaser.Scene {
       const done = this.light.update(dt);
       if (this.light.green && !this.racing) {
         this.racing = true;
+        // The light has gone green, so it comes down: the scene stops
+        // updating it from here on, and the road ahead is clear.
+        this.light.dismiss();
+        this.goBannerTimer = COUNTDOWN.goBanner;
         for (const car of this.cars) {
           car.controller.locked = false;
           car.lapStart = 0;
@@ -637,6 +652,16 @@ export class RaceScene extends Phaser.Scene {
     }
 
     // --- fixed timestep simulation ---------------------------------------
+    // The "GO!" banner is shown when the light turns green, and fades
+    // away on its own a moment later.
+    if (this.goBannerTimer > 0) {
+      this.goBannerTimer -= dt;
+      if (this.goBannerTimer <= 0) {
+        this.goBannerTimer = 0;
+        this.light.dismissGo();
+      }
+    }
+
     this.accumulator += dt;
     const step = 1 / 60;
     let iterations = 0;
@@ -868,25 +893,66 @@ export class RaceScene extends Phaser.Scene {
     const zoom = store().settings.cameraZoom;
 
     // The camera looks slightly ahead of the car so the player can see
-    // into the next corner.
-    const ahead = CAMERA.lookAhead;
-    const targetX = player.controller.x + Math.cos(player.controller.angle) * world.width * ahead * 0.12;
-    const targetY = player.controller.y + Math.sin(player.controller.angle) * world.width * ahead * 0.12;
+    // into the next corner. The forward vector of the car is
+    // (-sin, -cos), because the sprite points "up" the screen when its
+    // angle is zero.
+    const ahead = CAMERA.lookAhead * world.width * 0.12;
+    const fx = -Math.sin(player.controller.angle);
+    const fy = -Math.cos(player.controller.angle);
+    const targetX = player.controller.x + fx * ahead;
+    const targetY = player.controller.y + fy * ahead;
 
-    // `scrollX` / `scrollY` are the top left of the viewport, so the
-    // target has to be offset by half of the visible area.
+    // In Phaser 3.90 `scrollX` and `scrollY` are the **centre** of the
+    // viewport, not the top left of it, so the target is followed
+    // directly.
     const viewW = this.scale.width / zoom;
     const viewH = this.scale.height / zoom;
     const lerp = 1 - Math.exp(-CAMERA.followLerp * dt);
-    cam.scrollX += (targetX - viewW / 2 - cam.scrollX) * lerp;
-    cam.scrollY += (targetY - viewH / 2 - cam.scrollY) * lerp;
+    cam.scrollX += (targetX - cam.scrollX) * lerp;
+    cam.scrollY += (targetY - cam.scrollY) * lerp;
 
-    // The camera bounds are applied by Phaser, but the zoom changes the
-    // visible area, so the bounds are adjusted here too.
-    const maxScrollX = Math.max(0, world.width - viewW);
-    const maxScrollY = Math.max(0, world.height - viewH);
-    cam.scrollX = Phaser.Math.Clamp(cam.scrollX, 0, maxScrollX);
-    cam.scrollY = Phaser.Math.Clamp(cam.scrollY, 0, maxScrollY);
+    // The car must never leave the picture. The camera follows with a
+    // lag so that the view feels like a helicopter rather than something
+    // glued to the car, but the lag is capped so that a fast car on a
+    // tight corner stays on screen. This is applied after the limits
+    // below, so that the car has the last word over where the camera
+    // sits: the car is always on screen, even when that means the
+    // picture reaches a little past the edge of the circuit.
+    const marginX = viewW * 0.5 - CAMERA.carMargin;
+    const marginY = viewH * 0.5 - CAMERA.carMargin;
+
+    // The camera is also kept over the circuit, so that it never
+    // wanders off into the empty margins of the artwork. The circuit
+    // does not fill the whole world - there are margins of empty
+    // artwork around it - so the bounds of the track itself are used
+    // rather than the bounds of the world. Where the two rules pull
+    // against each other the car wins, because a player who cannot see
+    // their car cannot drive.
+    const bounds = this.track.config.bounds;
+    const minX = bounds ? bounds.minX * world.width : 0;
+    const minY = bounds ? bounds.minY * world.height : 0;
+    const maxX = bounds ? bounds.maxX * world.width : world.width;
+    const maxY = bounds ? bounds.maxY * world.height : world.height;
+    // The camera centre has to be far enough inside the track that the
+    // whole of the picture stays on it.
+    const lowX = Math.min(minX + viewW / 2, maxX);
+    const highX = Math.max(maxX - viewW / 2, minX);
+    const lowY = Math.min(minY + viewH / 2, maxY);
+    const highY = Math.max(maxY - viewH / 2, minY);
+    cam.scrollX = Phaser.Math.Clamp(cam.scrollX, lowX, highX);
+    cam.scrollY = Phaser.Math.Clamp(cam.scrollY, lowY, highY);
+
+    // The car has the last word.
+    cam.scrollX = Phaser.Math.Clamp(
+      cam.scrollX,
+      player.controller.x - marginX,
+      player.controller.x + marginX,
+    );
+    cam.scrollY = Phaser.Math.Clamp(
+      cam.scrollY,
+      player.controller.y - marginY,
+      player.controller.y + marginY,
+    );
 
     if (!locked) {
       // Camera shake.
@@ -902,6 +968,12 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private shakeAmount = 0;
+
+  /** Seconds the player has been driving the wrong way for. */
+  private wrongWayTimer = 0;
+
+  /** Seconds left on the "GO!" banner. */
+  private goBannerTimer = 0;
 
   /** Shake the camera, e.g. after a heavy collision. */
   addShake(amount: number): void {
@@ -960,9 +1032,12 @@ export class RaceScene extends Phaser.Scene {
 
   /** True when the player is driving against the direction of the race. */
   private isWrongWay(): boolean {
-    if (!this.racing) return false;
+    if (!this.racing) {
+      this.wrongWayTimer = 0;
+      return false;
+    }
     const car = this.playerCar;
-    if (Math.abs(car.controller.speed) < 30) return false;
+    if (Math.abs(car.controller.speed) < 60) return false;
     // The direction of travel on the racing line at the closest point.
     const line = this.track.waypoints;
     if (line.length < 4) return false;
@@ -975,7 +1050,11 @@ export class RaceScene extends Phaser.Scene {
         best = i;
       }
     }
-    const next = line[(best + 3) % line.length];
+    // The direction is taken from the waypoint just ahead of the car on
+    // the line. A short distance is used, because a long one picks up
+    // the corner the car is about to reach and would read as driving
+    // the wrong way on a straight.
+    const next = line[(best + 1) % line.length];
     // The car's heading is measured on the screen, so the direction to a
     // point has to be converted the same way the AI does it.
     const target = Math.atan2(
@@ -985,7 +1064,14 @@ export class RaceScene extends Phaser.Scene {
     let diff = car.controller.angle - target;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    return Math.abs(diff) > Math.PI * 0.62;
+    // The warning has to hold for a moment before it is shown, so that
+    // a car that is merely taking a corner does not flash it up.
+    if (Math.abs(diff) > Math.PI * 0.75) {
+      this.wrongWayTimer += 0.05;
+    } else {
+      this.wrongWayTimer = 0;
+    }
+    return this.wrongWayTimer > 0.6;
   }
 
   private rearWheelPosition(car: CarRuntime): { x: number; y: number } {
@@ -1228,9 +1314,6 @@ export class RaceScene extends Phaser.Scene {
     if (!body) return;
     const x = car.controller.x;
     const y = car.controller.y;
-    if (this.surfaces.at(x, y) === 'asphalt') {
-      return;
-    }
     // Find the nearest point of the racing line and pull the car towards
     // it. The search is done against a coarse grid of the line so that
     // it does not have to walk the whole list every frame.
@@ -1239,19 +1322,26 @@ export class RaceScene extends Phaser.Scene {
     const best = this.nearestLinePoint(x, y);
     if (!best) return;
     const distance = Math.hypot(best.x - x, best.y - y);
-    if (distance < 30) {
+    // The car is on the racing line when it is within about a car's
+    // width of it.
+    if (distance < 70) {
       return;
     }
-    // Push the car back onto the road at a gentle rate.
+    // Push the car back onto the road. The push is gentle when the car
+    // is only a little off, and firm when it has left the circuit
+    // altogether, so that a car which has been squeezed off the road
+    // finds its way back instead of being stuck there.
     const nx = (best.x - x) / distance;
     const ny = (best.y - y) / distance;
-    const push = 320 * dt;
+    const firm = distance > 340;
+    const push = (firm ? 3200 : 950) * dt;
     Matter.Body.setPosition(body as unknown as MatterBody, {
       x: x + nx * push,
       y: y + ny * push,
     });
-    // And take the speed out of it.
-    car.controller.slowDown(0.5);
+    // The car's speed is taken out of it as well, so that it does not
+    // plough straight back into the scenery.
+    car.controller.slowDown(firm ? 0.2 : 0.6);
   }
 
   /**

@@ -21,6 +21,7 @@ export class TrafficLight {
   readonly totalDuration: number;
 
   private container!: Phaser.GameObjects.Container;
+  private housing!: Phaser.GameObjects.Rectangle;
   private lamps: Phaser.GameObjects.Arc[] = [];
   private goText!: Phaser.GameObjects.Text;
   private elapsed = 0;
@@ -38,14 +39,16 @@ export class TrafficLight {
 
     this.container = scene.add.container(x, y).setDepth(900);
     // The light is drawn in world units, and the camera looks down from
-    // a height, so it is scaled up to match the cars.
-    this.container.setScale(2.6);
+    // a height, so it is scaled up to match the cars. A start light is
+    // about as tall as a car is long.
+    this.container.setScale(1.55);
 
     // The housing.
     const body = scene.add
       .rectangle(0, 0, 46, 138, 0x14171f, 0.92)
       .setOrigin(0.5)
       .setStrokeStyle(4, 0x2b3040);
+    this.housing = body;
     this.container.add(body);
 
     // The three lamps, top to bottom.
@@ -83,6 +86,13 @@ export class TrafficLight {
     this.container.setVisible(true);
     this.container.setAlpha(1);
     this.goText.setVisible(false);
+    // The housing comes back up if the light is restarted.
+    this.housing.setVisible(true);
+    this.housing.setAlpha(1);
+    for (const lamp of this.lamps) {
+      lamp.setVisible(true);
+      lamp.setAlpha(1);
+    }
   }
 
   /** Update the light. Returns true when the countdown has finished. */
@@ -117,6 +127,9 @@ export class TrafficLight {
         break;
       case 'green':
         this.setLamps(3);
+        // The light has served its purpose: it comes down as soon as it
+        // turns green, so the road ahead is clear to see.
+        this.hideHousing();
         if (this.timer <= 0) {
           this.phase = 'go';
           this.timer = COUNTDOWN.goBanner;
@@ -148,6 +161,32 @@ export class TrafficLight {
     return this.phase === 'green' || this.phase === 'go' || this.phase === 'done';
   }
 
+  /**
+   * Take the light down now that it has gone green.
+   *
+   * The race starts the moment the light turns green, and the scene
+   * stops updating the light from then on, so the light has to be put
+   * away here rather than waiting for the next update. The "GO!"
+   * banner goes with it.
+   */
+  dismiss(): void {
+    this.hideHousing();
+    this.goText.setVisible(true);
+    this.goText.setScale(0.4);
+    this.goText.setAlpha(1);
+    this.scene.tweens.add({
+      targets: this.goText,
+      scale: 1.25,
+      duration: 260,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  /** Take the "GO!" banner down. */
+  dismissGo(): void {
+    this.goText.setVisible(false);
+  }
+
   /** How far through the countdown we are, 0..1. */
   get progress(): number {
     return Math.min(1, this.elapsed / this.totalDuration);
@@ -165,6 +204,23 @@ export class TrafficLight {
       } else {
         this.lamps[i].setStrokeStyle(3, 0x3a4054);
       }
+    }
+  }
+
+  /**
+   * Take the light itself down.
+   *
+   * The housing and the lamps fade away once the light has turned green,
+   * so that the circuit is clear to see. The "GO!" banner is left on
+   * its own for a moment.
+   */
+  private hideHousing(): void {
+    if (!this.housing.visible) {
+      return;
+    }
+    this.housing.setVisible(false);
+    for (const lamp of this.lamps) {
+      lamp.setVisible(false);
     }
   }
 

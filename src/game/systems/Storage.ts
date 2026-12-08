@@ -34,7 +34,7 @@ const STORAGE_KEY = 'race-or-die.save.v1';
  * a player who has the game open in another tab keeps the old, sensible
  * settings instead of being left with a stale camera zoom.
  */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 /** The range the camera zoom may take. */
 const CAMERA_ZOOM_RANGE: [number, number] = [CAMERA.minZoom, CAMERA.maxZoom];
@@ -43,7 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   masterVolume: 0.9,
   musicVolume: 0.7,
   sfxVolume: 0.9,
-  cameraZoom: 0.4,
+  cameraZoom: 0.18,
   screenShake: true,
   graphicsEffects: true,
 };

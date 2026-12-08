@@ -16,6 +16,12 @@ import { Matter, type MatterBody } from '../physics/matter';
 import type { DriveInput, SurfaceProperties, SurfaceType } from '../../types';
 import { VEHICLE } from '../config/gameplay';
 
+/** The mass of the car. One keeps the force arithmetic simple. */
+const MASS = 1;
+
+/** The length of a physics step, in milliseconds. */
+const DELTA_MS = 1000 / 60;
+
 export interface VehicleOptions {
   /** Colour variant key, used to pick the sprite. */
   color: string;
@@ -222,20 +228,21 @@ export class VehicleController {
     }
 
     // ---- clamp ----------------------------------------------------------
+    // The model speed is held inside the limit for the surface, so that
+    // the traction force always pulls in the same direction.
     const ceiling = this.modelSpeed < 0 ? VEHICLE.reverseMaxSpeed : maxSpeed;
     if (this.modelSpeed > ceiling) {
-      this.modelSpeed += (ceiling - this.modelSpeed) * (1 - Math.exp(-6 * dt));
+      this.modelSpeed = Math.max(ceiling, this.modelSpeed - 4000 * dt);
     }
     if (this.modelSpeed < -VEHICLE.reverseMaxSpeed) {
       this.modelSpeed = -VEHICLE.reverseMaxSpeed;
     }
 
     // ---- lateral scrub ---------------------------------------------------
-    // The tyres cancel sideways velocity. While drifting they barely do.
-    const gripRate = this.drifting
-      ? VEHICLE.driftGrip
-      : VEHICLE.lateralGrip * props.grip;
-    const scrub = 1 - Math.exp(-gripRate * dt);
+    // The sideways velocity is modelled here as well, so that the
+    // handling and the HUD agree on what the car is doing. The physics
+    // does the real work further down.
+    const scrub = 1 - Math.exp(-VEHICLE.lateralGrip * props.grip * dt);
     this.lateralSpeed *= 1 - scrub;
 
     // ---- apply to the physics body ---------------------------------------
@@ -249,40 +256,90 @@ export class VehicleController {
     // The car's left-hand side.
     const rx = -Math.cos(this.angle);
     const ry = Math.sin(this.angle);
-    const vx = fx * this.modelSpeed + rx * this.lateralSpeed;
-    const vy = fy * this.modelSpeed + ry * this.lateralSpeed;
 
     const body = this.body!;
-    // A sleeping body ignores new velocities, so it has to be woken up
-    // first.
+    // A sleeping body ignores new forces, so it has to be woken up.
     Matter.Sleeping.set(body, false);
-    Matter.Body.setVelocity(body as unknown as MatterBody, { x: vx / 60, y: vy / 60 });
-    // The controller is the authority on which way the car points: the
-    // body's own angle is set from it, so that a collision can never
-    // leave the picture and the simulation out of step.
-    Matter.Body.setAngle(body as unknown as MatterBody, this.angle);
-    Matter.Body.setAngularVelocity(body as unknown as MatterBody, 0);
+    // If the body has somehow ended up with an absurd velocity, it is
+    // reset, so that one bad frame cannot ruin the race.
+    if (
+      !Number.isFinite(body.velocity.x) ||
+      !Number.isFinite(body.velocity.y) ||
+      Math.abs(body.velocity.x) > 200 ||
+      Math.abs(body.velocity.y) > 200
+    ) {
+      Matter.Body.setVelocity(body as unknown as MatterBody, { x: 0, y: 0 });
+    }
 
-    // ---- the speed the car actually has ---------------------------------
-    // A car that is pressed against a barrier does not go as fast as it
-    // would like to, so the speed that the rest of the game sees is
-    // measured from the body rather than taken from the model. Without
-    // this a wedged car would report a high speed forever.
+    // The car is driven by **forces**, not by having its velocity
+    // overwritten. That matters: with the velocity forced, a car would
+    // drive straight through another car and would never be pushed out
+    // of the way, which is what made the cars float through each other
+    // and made the handling feel wrong.
+    //
+    // The traction force pushes the car towards the speed the model
+    // wants, and the grip force cancels the sideways velocity. Both are
+    // real forces on the body, so the physics engine resolves the
+    // collisions properly.
     const actualVx = body.velocity.x * 60;
     const actualVy = body.velocity.y * 60;
     const actualForward = actualVx * fx + actualVy * fy;
     const actualLateral = actualVx * rx + actualVy * ry;
-    // The model and the measurement are blended, so that the car does
-    // not jump when it hits something but still reacts to a wall.
-    const measure = 1 - Math.exp(-9 * dt);
-    this.speed += (actualForward - this.speed) * measure;
-    this.lateralSpeed += (actualLateral - this.lateralSpeed) * measure;
-    // When the car is blocked - by a barrier or by another car - it has
-    // not really gone as fast as the model thinks. The model is only
-    // ever reduced, never raised, so that the car can still accelerate
-    // normally.
-    if (this.speed < this.modelSpeed) {
-      this.modelSpeed = Math.max(this.speed, this.modelSpeed - 900 * dt);
+
+    // The traction: the difference between the wanted speed and the
+    // speed the car has, turned into an acceleration. The difference is
+    // limited, so that a car which has been squeezed to a stop by
+    // another car does not shoot off.
+    const wanted = this.modelSpeed;
+    const difference = Math.max(
+      -VEHICLE.maxSpeed,
+      Math.min(VEHICLE.maxSpeed, wanted - actualForward),
+    );
+    const traction = Math.max(
+      -VEHICLE.braking,
+      Math.min(VEHICLE.acceleration, difference * VEHICLE.tractionGain),
+    );
+    // The grip: the sideways velocity is scrubbed off at a fixed rate.
+    // This is what makes the car hold the road instead of sliding.
+    const gripRate = this.drifting
+      ? VEHICLE.gripAcceleration * VEHICLE.driftGripFactor
+      : VEHICLE.gripAcceleration * props.grip;
+    const grip = Math.max(
+      -VEHICLE.gripAcceleration * 4,
+      Math.min(VEHICLE.gripAcceleration * 4, -actualLateral * gripRate),
+    );
+
+    // Matter applies a force as `force / mass * deltaTimeSquared`, with
+    // the delta in milliseconds, and the result is a change of velocity
+    // per step. An acceleration of `a` units per second squared is a
+    // change of `a / 3600` units per step, so the force that produces it
+    // is `a * mass / (3600 * deltaMsSquared)`.
+    const scale = MASS / (3600 * DELTA_MS * DELTA_MS);
+    Matter.Body.applyForce(
+      body as unknown as MatterBody,
+      body.position,
+      { x: (fx * traction + rx * grip) * scale, y: (fy * traction + ry * grip) * scale },
+    );
+
+    // The controller is the authority on which way the car points: the
+    // body's own angle is set from it, so that a collision can never
+    // leave the picture and the simulation out of step.
+    Matter.Body.setAngle(body as unknown as MatterBody, this.angle);
+
+    // ---- the speed the car actually has ---------------------------------
+    // The speed the rest of the game sees is measured from the body, so a
+    // car that has been stopped by a barrier really has lost its speed.
+    const measure = 1 - Math.exp(-14 * dt);
+    const forward = Number.isFinite(actualForward) ? actualForward : 0;
+    const lateral = Number.isFinite(actualLateral) ? actualLateral : 0;
+    this.speed += (forward - this.speed) * measure;
+    this.lateralSpeed += (lateral - this.lateralSpeed) * measure;
+    // The model is not clipped down to the measured speed here: the
+    // traction force already stops the car from pushing against
+    // something that is holding it, and clipping here would stop the
+    // car from ever getting up to speed.
+    if (!Number.isFinite(this.modelSpeed)) {
+      this.modelSpeed = 0;
     }
 
     // ---- stuck detection -------------------------------------------------

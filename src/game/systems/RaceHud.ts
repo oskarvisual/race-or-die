@@ -59,7 +59,26 @@ export interface MinimapGeometry {
 }
 
 /** The size of the minimap in screen pixels. */
-const MINIMAP_SIZE = 210;
+const MINIMAP_SIZE = 190;
+
+/**
+ * Pin a game object to the screen.
+ *
+ * The scroll factor of a container only applies to the container itself
+ * and not to the objects inside it, so the parts of the HUD have to be
+ * pinned one by one.
+ */
+function pinToScreen(object: Phaser.GameObjects.GameObject): void {
+  if (object instanceof Phaser.GameObjects.Shape) {
+    object.setScrollFactor(0);
+  } else if (object instanceof Phaser.GameObjects.Text) {
+    object.setScrollFactor(0);
+  } else if (object instanceof Phaser.GameObjects.Graphics) {
+    object.setScrollFactor(0);
+  } else if (object instanceof Phaser.GameObjects.Container) {
+    object.setScrollFactor(0);
+  }
+}
 
 /**
  * The control hints shown at the bottom of the screen.
@@ -105,6 +124,8 @@ export class RaceHud {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly onPause: () => void,
+    /** The camera the HUD is drawn on. */
+    private readonly camera?: Phaser.Cameras.Scene2D.Camera,
   ) {
     this.build();
   }
@@ -116,18 +137,20 @@ export class RaceHud {
     const ui = this.scene.add.container(0, 0).setDepth(1000).setScrollFactor(0);
 
     // ---- position, top left -------------------------------------------
+    // The panels are kept small and pushed into the corners, so that
+    // they never cover the road the player is looking at.
     const posX = 96;
-    const posY = 78;
+    const posY = 74;
     const posPanel = this.scene.add
-      .rectangle(40, 36, 200, 112, PALETTE.ink, 0.92)
+      .rectangle(18, 16, 196, 126, PALETTE.ink, 0.9)
       .setOrigin(0, 0)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     ui.add(posPanel);
 
     this.positionText = this.scene.add
-      .text(posX, posY - 6, '1st', {
+      .text(posX, posY - 4, '1st', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXL * 1.25}px`,
+        fontSize: `${UI.fontXL * 1.5}px`,
         color: '#f2c314',
         stroke: '#101218',
         strokeThickness: 6,
@@ -136,18 +159,18 @@ export class RaceHud {
     ui.add(this.positionText);
 
     this.positionSub = this.scene.add
-      .text(posX, posY + 48, '/ 8', {
+      .text(posX, posY + 42, '/ 8', {
         fontFamily: FONT,
-        fontSize: `${UI.fontS * 1.15}px`,
+        fontSize: `${UI.fontS * 1.2}px`,
         color: '#f4f4f0',
       })
       .setOrigin(0.5);
     ui.add(this.positionSub);
 
     // ---- lap counter, top right -----------------------------------------
-    const lapX = width - 80;
+    const lapX = width - 118;
     const lapPanel = this.scene.add
-      .rectangle(width - 20, 36, 200, 112, PALETTE.ink, 0.92)
+      .rectangle(width - 8, 16, 214, 126, PALETTE.ink, 0.9)
       .setOrigin(1, 0)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     ui.add(lapPanel);
@@ -155,7 +178,7 @@ export class RaceHud {
     this.lapText = this.scene.add
       .text(lapX, posY - 6, 'LAP 1/3', {
         fontFamily: FONT,
-        fontSize: `${UI.fontL * 1.2}px`,
+        fontSize: `${UI.fontL * 1.5}px`,
         color: '#f4f4f0',
         stroke: '#101218',
         strokeThickness: 5,
@@ -164,28 +187,31 @@ export class RaceHud {
     ui.add(this.lapText);
 
     this.lapSub = this.scene.add
-      .text(lapX, posY + 48, '2 LAPS LEFT', {
+      .text(lapX, posY + 42, '2 LAPS LEFT', {
         fontFamily: FONT,
-        fontSize: `${UI.fontS * 1.15}px`,
+        fontSize: `${UI.fontS * 1.05}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
     ui.add(this.lapSub);
 
-    // ---- timers, under the lap counter -----------------------------------
+    // ---- timers, bottom right, above the speedometer ------------------------
+    // The timers sit in the bottom right corner, stacked over the
+    // speedometer, so that each piece of the HUD has a corner of its
+    // own and the top of the screen is left clear.
     const timerPanel = this.scene.add
-      .rectangle(width - 20, 152, 200, 56, PALETTE.ink, 0.92)
+      .rectangle(width - 8, height - 236, 196, 70, PALETTE.ink, 0.9)
       .setOrigin(1, 0)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.95);
     this.timerText = this.scene.add
-      .text(width - 30, 168, 'TIME 0:00.000', {
+      .text(width - 20, height - 212, 'TIME 0:00.000', {
         fontFamily: FONT,
         fontSize: `${UI.fontXS * 1.15}px`,
         color: '#c9cedd',
       })
       .setOrigin(1, 0);
     this.bestLapText = this.scene.add
-      .text(width - 30, 190, 'BEST --:--.---', {
+      .text(width - 20, height - 188, 'BEST --:--.---', {
         fontFamily: FONT,
         fontSize: `${UI.fontXS * 1.15}px`,
         color: '#9aa1b2',
@@ -197,10 +223,10 @@ export class RaceHud {
 
     // ---- minimap, bottom left ---------------------------------------------
     const mapSize = MINIMAP_SIZE;
-    const mapX = 24 + mapSize / 2;
-    const mapY = height - 24 - mapSize / 2;
+    const mapX = 18 + mapSize / 2;
+    const mapY = height - 18 - mapSize / 2;
     this.minimapFrame = this.scene.add
-      .rectangle(mapX, mapY, mapSize + 12, mapSize + 12, PALETTE.ink, 0.92)
+      .rectangle(mapX, mapY, mapSize + 12, mapSize + 12, PALETTE.ink, 0.9)
       .setOrigin(0.5)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.9);
     ui.add(this.minimapFrame);
@@ -209,17 +235,17 @@ export class RaceHud {
     ui.add(this.minimap);
 
     this.minimapLabel = this.scene.add
-      .text(mapX, mapY - mapSize / 2 - 18, 'MAP', {
+      .text(mapX, mapY - mapSize / 2 - 14, 'MAP', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS * 1.15}px`,
+        fontSize: `${UI.fontXS * 1.1}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
     ui.add(this.minimapLabel);
 
     // ---- speedometer, bottom right -----------------------------------------
-    const spX = width - 96;
-    const spY = height - 88;
+    const spX = width - 86;
+    const spY = height - 90;
     const speedPanel = this.scene.add
       .circle(spX, spY, 82, PALETTE.ink, 0.88)
       .setStrokeStyle(3, PALETTE.panelEdge, 0.9);
@@ -230,7 +256,7 @@ export class RaceHud {
     this.speedText = this.scene.add
       .text(spX, spY - 4, '0', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXL * 1.15}px`,
+        fontSize: `${UI.fontXL * 1.2}px`,
         color: '#f4f4f0',
         stroke: '#101218',
         strokeThickness: 6,
@@ -239,91 +265,95 @@ export class RaceHud {
     ui.add(this.speedText);
 
     this.speedUnit = this.scene.add
-      .text(spX, spY + 44, 'KM/H', {
+      .text(spX, spY + 34, 'KM/H', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS * 1.15}px`,
+        fontSize: `${UI.fontXS * 1.1}px`,
         color: '#9aa1b2',
       })
       .setOrigin(0.5);
     ui.add(this.speedUnit);
 
     // ---- wrong way warning ----------------------------------------------------
+    // The warnings live in a corner rather than across the middle of the
+    // screen, so that they never hide the road ahead.
     this.wrongWay = this.scene.add
-      .text(width / 2, height * 0.3, 'WRONG WAY!', {
+      .text(30, height - 300, 'WRONG WAY!', {
         fontFamily: FONT,
-        fontSize: `${UI.fontL}px`,
+        fontSize: `${UI.fontL * 1.3}px`,
         color: '#e23b3b',
         stroke: '#101218',
         strokeThickness: 6,
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0.5)
       .setVisible(false);
     ui.add(this.wrongWay);
 
     // ---- notification banner ----------------------------------------------------
     this.notification = this.scene.add
-      .text(width / 2, height * 0.38, '', {
+      .text(width - 30, height - 300, '', {
         fontFamily: FONT,
-        fontSize: `${UI.fontL}px`,
+        fontSize: `${UI.fontL * 1.3}px`,
         color: '#f2c314',
         stroke: '#101218',
-        strokeThickness: 6,
-        align: 'center',
+        strokeThickness: 7,
+        align: 'right',
       })
-      .setOrigin(0.5)
+      .setOrigin(1, 0.5)
       .setVisible(false);
     ui.add(this.notification);
 
     // ---- mode specific labels ---------------------------------------------------
     this.modeLabel = this.scene.add
-      .text(width / 2, height * 0.18, '', {
+      .text(30, 200, '', {
         fontFamily: FONT,
-        fontSize: `${UI.fontL}px`,
+        fontSize: `${UI.fontL * 1.25}px`,
         color: '#f2c314',
         stroke: '#101218',
-        strokeThickness: 5,
-        align: 'center',
+        strokeThickness: 6,
+        align: 'left',
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0)
       .setVisible(false);
     ui.add(this.modeLabel);
 
     this.countdownLabel = this.scene.add
-      .text(width / 2, height * 0.24, '', {
+      .text(30, 262, '', {
         fontFamily: FONT,
         fontSize: `${UI.fontM}px`,
         color: '#f4f4f0',
         stroke: '#101218',
         strokeThickness: 4,
-        align: 'center',
+        align: 'left',
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0)
       .setVisible(false);
     ui.add(this.countdownLabel);
 
     this.countdownValue = this.scene.add
-      .text(width / 2, height * 0.3, '', {
+      .text(30, 300, '', {
         fontFamily: FONT,
         fontSize: '72px',
         color: '#e23b3b',
         stroke: '#101218',
         strokeThickness: 6,
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0)
       .setVisible(false);
     ui.add(this.countdownValue);
 
     // ---- control hints ----------------------------------------------------------
     // The hints follow the device the player is using, so a player with a
-    // gamepad is never told to press the space bar.
+    // gamepad is never told to press the space bar. They sit in a thin
+    // strip along the top, between the two corner panels, so that the
+    // road is never covered.
     this.controlHintPanel = this.scene.add
-      .rectangle(width / 2, height - 20, 560, 26, PALETTE.ink, 0.85)
+      .rectangle(width / 2, 26, 620, 32, PALETTE.ink, 0.85)
       .setOrigin(0.5);
     ui.add(this.controlHintPanel);
     this.controlHint = this.scene.add
-      .text(width / 2, height - 20, '', {
+      .text(width / 2, 26, '', {
         fontFamily: FONT,
-        fontSize: `${UI.fontXS}px`,
+        fontSize: `${UI.fontXS * 1.2}px`,
         color: '#8d93a4',
         align: 'center',
       })
@@ -331,13 +361,18 @@ export class RaceHud {
     ui.add(this.controlHint);
 
     // ---- pause button ----------------------------------------------------------
-    this.pauseButton = this.scene.add.container(width - 44, 44);
+    // The button sits just under the lap counter, so it does not cover
+    // the panel or the road.
+    this.pauseButton = this.scene.add.container(width - 44, 200);
     const pauseBg = this.scene.add
       .circle(0, 0, 20, PALETTE.ink, 0.85)
       .setStrokeStyle(3, PALETTE.panelEdge);
     const bar1 = this.scene.add.rectangle(-5, 0, 5, 16, PALETTE.white);
     const bar2 = this.scene.add.rectangle(5, 0, 5, 16, PALETTE.white);
     this.pauseButton.add([pauseBg, bar1, bar2]);
+    for (const child of this.pauseButton.list) {
+      pinToScreen(child);
+    }
     this.pauseButton.setSize(44, 44);
     this.pauseButton.setInteractive(
       new Phaser.Geom.Circle(0, 0, 22),
@@ -345,6 +380,36 @@ export class RaceHud {
     );
     this.pauseButton.on('pointerup', () => this.onPause());
     ui.add(this.pauseButton);
+
+    // Every part of the HUD has to be pinned to the screen. The scroll
+    // factor of a container only applies to the container itself, so
+    // each child is pinned as well - otherwise the panels would scroll
+    // away with the track.
+    for (const child of ui.list) {
+      pinToScreen(child);
+    }
+
+    // The HUD is drawn on its own camera, so that it is square to the
+    // screen and is not scaled by the zoom of the main camera. The main
+    // camera is told to leave the HUD alone, and the HUD's camera is
+    // told to leave everything else alone.
+    if (this.camera) {
+      const main = this.scene.cameras.main;
+      // The main camera leaves the whole HUD tree alone.
+      main.ignore(ui);
+      for (const child of ui.list) {
+        main.ignore(child);
+        if (child instanceof Phaser.GameObjects.Container) {
+          for (const grandchild of child.list) {
+            main.ignore(grandchild);
+          }
+        }
+      }
+      // The HUD's camera leaves everything else alone.
+      this.camera.ignore(this.scene.children.list.filter((o) => o !== ui));
+      this.camera.setScroll(0, 0);
+      this.camera.setZoom(1);
+    }
 
     this.ui = ui;
   }
@@ -446,7 +511,7 @@ export class RaceHud {
     const { width, height } = this.scale;
     const cx = width - 96;
     const cy = height - 92;
-    const radius = 66;
+    const radius = 84;
     const start = Math.PI * 0.78;
     const end = Math.PI * 2.22;
     // The track of the dial.

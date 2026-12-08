@@ -127,7 +127,7 @@ to Play" screen, always show the scheme the player is actually using.
 ## Known issues
 
 - **The AI corner speed is a tuning compromise.** The tightest corners
-  of the circuits have a radius of about 30 world units at the centre
+  of the circuits have a radius of about 70 world units at the centre
   line, so the AI has to slow right down for them. It drives cleanly
   but not quickly; `AI.cornerGrip` in `src/game/config/gameplay.ts` is
   the single knob that sets how fast the field goes round. A lap of
@@ -166,19 +166,35 @@ Nothing that blocks the acceptance criteria. The optional work left is:
 
 These are the decisions that were not obvious from the brief.
 
-**The world is 4000 units square and the design resolution is
+**The world is 9000 units square and the design resolution is
 1280x720.** The camera looks down from a height, so the zoom defaults to
-0.4 and about 3200x1800 world units are visible - four fifths of the
-circuit, the view from a helicopter. The cars are drawn much larger
-than they would be in a close-up view to match: a car is 190x245 units,
-which is about a fifth of the screen height. The player can read the
-corners ahead and see where the other cars are.
+0.18 and about 7100x4000 world units are visible - most of the circuit,
+the view from a helicopter. The cars are drawn much larger than they
+would be in a close-up view to match: a car is 176x226 units, which is
+about a third of the screen height. The player can read the corners
+ahead and see where the other cars are. The road on the main straight is
+about 207 units wide, so a car is about 40% of it.
 
 **The camera's scroll position is the centre of the view.** Phaser 3.60
 changed this; the code was written against the older convention first
 and the camera had to be corrected.
 
-**The zoom is configurable between 0.26 and 1.0.** The lower end shows
+**The camera never leaves the picture of the track.** The view is kept
+over the circuit, using the bounds of the racing line rather than the
+bounds of the world - the artwork has wide margins of empty ground
+around the track, and the camera used to wander into them. The car has
+the last word over where the camera sits: the camera follows with a
+lag, so that the view feels like a helicopter, but the lag is capped so
+that a fast car on a tight corner is never off screen. The camera looks
+slightly ahead of the car, along the car's real forward vector, so the
+next corner is visible.
+
+**The HUD is drawn on its own camera.** The main camera is zoomed out,
+and that zoom is applied to everything drawn on it, so a HUD that lives
+on the main camera drifts off the screen. A second camera with a zoom of
+one draws the HUD, and the two cameras ignore each other's objects.
+
+**The zoom is configurable between 0.12 and 0.45.** The lower end shows
 the whole circuit at once, the upper end is a close-up of the car. The
 default is the helicopter view, because that is the view that makes the
 race readable. A saved zoom from before the change is migrated the first
@@ -188,6 +204,24 @@ time the save is read, so nobody is left with the old, too-close view.
 up the screen, so the car's forward vector is `(-sin, -cos)` and the
 direction to a point has to be converted the same way. Getting this
 wrong is what made the AI drive away from the circuit.
+
+**The starting grid is worked out in world units, not in mask pixels.**
+The grid is generated from the track artwork, and the spacing used to
+be counted in mask pixels, which drifted out of step with the car when
+the world was rescaled. The spacing is now compared against the size of
+the car and the width of the road, so the cars always fit on the
+tarmac with a gap between them, whatever the circuit. The cars face the
+finish line: the direction of travel comes from the racing line at the
+start line, and the angle is the one that makes the car's forward
+vector point along it.
+
+**The traffic light comes down when it turns green.** The race starts
+the moment the light goes green, and the scene stops updating the light
+from then on, so the light has to be put away at that moment rather
+than waiting for the next update. The "GO!" banner goes with it and
+fades away on its own. The light's place is worked out from the track
+artwork, so it stands on the verge beside the start line on every
+circuit.
 
 **The controller owns the car's angle.** The Matter body is given the
 angle the controller calculated, so a collision can never leave the
